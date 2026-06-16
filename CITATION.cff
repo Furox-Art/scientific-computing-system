@@ -2,7 +2,7 @@ cff-version: 1.2.0
 message: "If you use this software, please cite it using the metadata from this file."
 type: software
 title: "cognitive-discovery-platform"
-version: 0.8.4
+version: 0.8.5
 authors:
   - name: "Furox88"
     email: "177975472+Furox-Art@users.noreply.github.com"
@@ -25,5 +25,5 @@ preferred-citation:
   authors:
     - name: "Furox88"
   year: 2026
-  version: 0.8.4
+  version: 0.8.5
   url: "https://github.com/Furox88/cognitive-discovery-system"
