@@ -19,6 +19,14 @@ a git tag in this repository or on `origin` (checked with `git ls-remote --tags`
 Any retroactive `v2.2.6` or `v2.2.7` tag should point at those commits. This note records
 what the history supports; it does not claim that a tag exists.
 
+## [v2.2.26] - 2026-11-28
+
+### Fixed
+
+- `chi2_ppf` starts its bisection bracket at 0 instead of half the upper
+  bound, so quantiles below 0.5 are no longer clamped to 0.5:
+  `chi2_ppf(0.05, 1)` now returns 0.00393 (was 0.5).
+
 ## [v2.2.25] - 2026-11-27
 
 ### Release policy keeps the signed source snapshot
