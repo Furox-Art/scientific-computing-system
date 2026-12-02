@@ -200,9 +200,9 @@ def check_importable_version(expected: str) -> None:
     sys.path.insert(0, str(ROOT / "src"))
     try:
         import cds  # noqa: PLC0415
-        from cds import _version as cds_version  # noqa: PLC0415
     except ImportError as exc:  # pragma: no cover - import failure is the bug
         raise VersionDriftError(f"cannot import the cds package: {exc}") from exc
+    cds_version = cds._version
     actual = getattr(cds, "__version__", None)
     if actual != expected:
         raise VersionDriftError(

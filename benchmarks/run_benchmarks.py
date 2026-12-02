@@ -338,10 +338,10 @@ def _render_generated_block(results: dict[str, "OrderedDict[str, str]"], sha: st
         f'> means "measured at commit {sha}", not a count.',
         "",
         "This report measures both raw speed and algorithmic scaling. Pure Python is "
-        "slower than C-extensions for dense numerics, so rather than only racing NumPy, "
-        "the comparisons below also check that the implemented algorithms scale with "
-        "their theoretical complexity (e.g. O(N log N) FFT, O(N^3) PLU determinant) and "
-        "converge to machine precision where expected.",
+        + "slower than C-extensions for dense numerics, so rather than only racing NumPy, "
+        + "the comparisons below also check that the implemented algorithms scale with "
+        + "their theoretical complexity (e.g. O(N log N) FFT, O(N^3) PLU determinant) and "
+        + "converge to machine precision where expected.",
         "",
     ]
     for category, metrics in results.items():

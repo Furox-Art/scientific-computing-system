@@ -111,9 +111,9 @@ def test_runtime_version_tuple_matches_version_string() -> None:
     sys.path.insert(0, str(ROOT / "src"))
     try:
         import cds
-        from cds import _version as cds_version
     finally:
         sys.path.pop(0)
+    cds_version = cds._version
     assert cds_version.__version_tuple__ == tuple(
         int(part) for part in cds_version.__version__.split(".")
     )

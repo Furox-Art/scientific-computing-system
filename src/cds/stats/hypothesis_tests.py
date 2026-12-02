@@ -9,37 +9,9 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
+from typing import Any
 
-from cds.stats._distributions import (  # re-exported for compatibility
-    _EPS as _EPS,
-)
-from cds.stats._distributions import (
-    _FPMIN as _FPMIN,
-)
-from cds.stats._distributions import (
-    _MAXIT as _MAXIT,
-)
-from cds.stats._distributions import (
-    _betacf as _betacf,
-)
-from cds.stats._distributions import (
-    _betai as _betai,
-)
-from cds.stats._distributions import (
-    _gammln as _gammln,
-)
-from cds.stats._distributions import (
-    _gammp as _gammp,
-)
-from cds.stats._distributions import (
-    _gammq as _gammq,
-)
-from cds.stats._distributions import (
-    _gcf as _gcf,
-)
-from cds.stats._distributions import (
-    _gser as _gser,
-)
+from cds.stats import _distributions
 from cds.stats._distributions import (
     chi2_sf,
     f_sf,
@@ -47,12 +19,21 @@ from cds.stats._distributions import (
 )
 from cds.stats.descriptive import mean, variance
 
-# The private Numerical-Recipes helpers above stay importable from this module
-# for backward compatibility (existing code and the edge-case tests import
-# them directly); the explicit `X as X` aliases mark them as deliberate
-# re-exports. They are implementation internals, not public API: they are
-# deliberately absent from __all__, so `from ... import *` no longer
-# advertises them as part of the statistical surface.
+# The private Numerical-Recipes helpers (_EPS, _FPMIN, _MAXIT, _betacf, _betai,
+# _gammln, _gammp, _gammq, _gcf, _gser) stay reachable as attributes of this
+# module for backward compatibility: existing code and the edge-case tests
+# import them directly from here. They are implementation internals, not public
+# API -- deliberately absent from __all__, so `from ... import *` does not
+# advertise them -- and their single home is `cds.stats._distributions`. They
+# are resolved lazily through a module-level `__getattr__` (PEP 562) instead of
+# ten imported bindings, which static analyzers correctly reported as unused
+# imports. Any attribute not defined here falls back to `_distributions`.
+
+
+def __getattr__(name: str) -> Any:
+    return getattr(_distributions, name)
+
+
 __all__ = [
     "TestResult",
     "one_sample_ttest",

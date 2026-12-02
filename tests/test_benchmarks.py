@@ -223,7 +223,7 @@ class TestCommittedArtifactHonesty:
     def test_docs_generated_block_matches_json_row_for_row(self) -> None:
         """The 'verbatim' claim must be true: every JSON metric, same order/value."""
         mod = import_module("benchmarks.run_benchmarks")
-        coerce = cast("Callable[[str], float | str]", mod._coerce_metric)
+        coerce = cast(Callable[[str], float | str], mod._coerce_metric)
         artifact = self._artifact()
         metrics = artifact["metrics"]
         assert isinstance(metrics, dict)  # noqa: S101 - JSON object contract
