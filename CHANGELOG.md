@@ -19,6 +19,19 @@ a git tag in this repository or on `origin` (checked with `git ls-remote --tags`
 Any retroactive `v2.2.6` or `v2.2.7` tag should point at those commits. This note records
 what the history supports; it does not claim that a tag exists.
 
+## [v2.2.27] - 2026-12-02
+
+### Changed
+
+- The private Numerical-Recipes helpers re-exported by
+  `cds.stats.hypothesis_tests` are resolved lazily through a module-level
+  `__getattr__` (PEP 562) instead of unused re-export imports; they stay
+  importable from the module, and `cds.stats._distributions` remains their
+  single definition site.
+- The generated benchmark report block uses explicit string concatenation and
+  the version-lockstep checks use a single import style. Rendered output and
+  runtime behavior are unchanged.
+
 ## [v2.2.26] - 2026-11-28
 
 ### Fixed
