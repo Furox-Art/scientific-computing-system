@@ -138,11 +138,15 @@ def _cmd_integrate(args: argparse.Namespace) -> int:
     f = integrands[name]
     a, b, n = args.a, args.b, args.n
     try:
+        if not math.isfinite(a) or not math.isfinite(b):
+            raise ValueError("integration bounds must be finite")
         if args.method == "trap":
             result = trapezoid(f, a, b, n=n)
         else:
             result = simpson(f, a, b, n=n)
-    except ValueError as exc:
+        if not math.isfinite(result):
+            raise ValueError("integral must be finite")
+    except (ValueError, OverflowError) as exc:
         _print(_render(f"[red]Error:[/] {exc}"))
         return EXIT_ERROR
     _print(_render(f"[green]∫_{a}^{b} {name}(x) dx ≈ {result:.10g}[/] ({args.method}, n={n})"))

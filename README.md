@@ -184,6 +184,13 @@ System version 2.2.27
 $ cds constants        # physical constants table
 ```
 
+`cds integrate` requires finite `--a` and `--b`. Nonfinite results and arithmetic
+overflow are reported as `Error` with exit code 1, not successful integrals.
+The trapezoid and Simpson 1/3 rules scale each weighted contribution before
+streaming it into `math.fsum`, avoiding overflow from an unscaled sum of large
+finite samples. This is not arbitrary-precision integration: grid arithmetic,
+scaled contributions and summation remain limited by floating-point range.
+
 ## Optional extras
 
 The core is zero-dependency. Everything below is opt-in:
@@ -210,7 +217,7 @@ NumPy or the 2.0 build instead.
 ## Contributing
 
 ```bash
-pip install -e ".[test,dev,docs,pandas,plot,property,io]" "hatchling==1.32.4"
+pip install -e ".[test,dev,docs,pandas,plot,property,io]" "hatchling==1.33.0"
 pytest            # CI also enforces 100% blended coverage (statement + branch)
 mkdocs serve      # docs at http://127.0.0.1:8000/
 ```

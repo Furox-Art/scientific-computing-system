@@ -1,6 +1,7 @@
 """Tests for deterministic numerical quadrature."""
 
 import math
+from collections.abc import Callable
 
 import pytest
 
@@ -44,6 +45,22 @@ class TestTrapezoid:
         with pytest.raises(ValueError):
             trapezoid(lambda x: x, 0, 1, 0)
 
+    @pytest.mark.parametrize(
+        ("a", "b", "value"),
+        [
+            (0.0, 5e-324, 1e100),
+            (5e-324, 0.0, 1e100),
+            (0.0, 1e100, 5e-324),
+            (1e100, 0.0, 5e-324),
+        ],
+    )
+    def test_subnormal_factor_preserves_finite_integral(
+        self, a: float, b: float, value: float
+    ) -> None:
+        expected = (b - a) * value
+        assert expected != 0.0
+        assert trapezoid(lambda x: value, a, b, 1) == pytest.approx(expected, rel=1e-14, abs=0.0)
+
 
 class TestSimpson:
     def test_constant(self) -> None:
@@ -66,6 +83,77 @@ class TestSimpson:
     def test_invalid_n_below_two(self) -> None:
         with pytest.raises(ValueError):
             simpson(lambda x: x, 0, 1, 1)
+
+
+@pytest.mark.parametrize("rule", [trapezoid, simpson])
+class TestScaledCompositeRules:
+    @pytest.mark.parametrize("n", [2, 10])
+    @pytest.mark.parametrize(
+        ("a", "b", "expected"),
+        [(0.0, 1e-308, 1.0), (1e-308, 0.0, -1.0), (1.0, 1.0, 0.0), (0.0, 1.0, 1e308)],
+    )
+    def test_huge_finite_values(
+        self,
+        rule: Callable[[Callable[[float], float], float, float, int], float],
+        n: int,
+        a: float,
+        b: float,
+        expected: float,
+    ) -> None:
+        calls: list[float] = []
+
+        def constant(x: float) -> float:
+            calls.append(x)
+            return 1e308
+
+        result = rule(constant, a, b, n)
+        assert math.isfinite(result)
+        assert result == pytest.approx(expected, rel=1e-14, abs=0.0)
+        assert len(calls) == n + 1
+        assert calls[:2] == [a, b]
+
+    @pytest.mark.parametrize(("a", "b"), [(0.0, 1.0), (1.0, 0.0)])
+    def test_quadratic_accuracy_and_evaluations(
+        self,
+        rule: Callable[[Callable[[float], float], float, float, int], float],
+        a: float,
+        b: float,
+    ) -> None:
+        calls = 0
+
+        def square(x: float) -> float:
+            nonlocal calls
+            calls += 1
+            return x * x
+
+        expected = 0.375 if rule is trapezoid else 1 / 3
+        assert rule(square, a, b, 2) == pytest.approx((b - a) * expected, rel=1e-14)
+        assert calls == 3
+
+    def test_cancellation_retains_small_contribution(
+        self, rule: Callable[[Callable[[float], float], float, float, int], float]
+    ) -> None:
+        if rule is trapezoid:
+            values = {0.0: 2e16, 12.0: 2.0, 3.0: -1e16}
+            expected = 3.0
+        else:
+            values = {0.0: 1e16, 12.0: 1.0, 3.0: -2.5e15}
+            expected = 1.0
+        assert rule(lambda x: values.get(x, 0.0), 0.0, 12.0, 4) == expected
+
+    def test_large_finite_exponential(
+        self, rule: Callable[[Callable[[float], float], float, float, int], float]
+    ) -> None:
+        expected = 5.30280570117984e307 if rule is trapezoid else 5.196775833934615e307
+        result = rule(math.exp, 708.0, 709.0, 2)
+        assert math.isfinite(result)
+        assert result == pytest.approx(expected, rel=1e-14)
+
+    def test_integrand_overflow_is_not_swallowed(
+        self, rule: Callable[[Callable[[float], float], float, float, int], float]
+    ) -> None:
+        with pytest.raises(OverflowError):
+            rule(math.exp, 709.0, 710.0, 2)
 
 
 class TestSimpson38:
@@ -114,12 +202,45 @@ class TestRomberg:
 
     def test_max_iter_one_skips_refinement_loop(self) -> None:
         # max_iter=1 → range(1, 1) is empty, so the refinement loop body never
-        # executes and the single trapezoid R[0][0] is returned as-is (the
-        # `break` at line 197 is never reached because the loop never starts).
-        result = romberg(lambda x: x * x, 0, 1, max_iter=1)
+        # executes and the single trapezoid R[0][0] is returned as-is.
+        calls: list[float] = []
+
+        def square(x: float) -> float:
+            calls.append(x)
+            return x * x
+
+        result = romberg(square, 0, 1, max_iter=1)
         # Single trapezoid of x² over [0,1] = 0.5*(0+1) = 0.5 (exact is 1/3).
         assert abs(result.value - 0.5) < 1e-12
-        assert result.n_eval == 1
+        # Even without refinement, both endpoints were evaluated.
+        assert result.n_eval == len(calls) == 2
+        assert calls == [0.0, 1.0]
+
+    @pytest.mark.parametrize(("max_iter", "expected_calls"), [(2, 3), (3, 5)])
+    def test_evaluation_count_matches_callback(self, max_iter: int, expected_calls: int) -> None:
+        calls = 0
+
+        def square(x: float) -> float:
+            nonlocal calls
+            calls += 1
+            return x * x
+
+        result = romberg(square, 0, 1, tol=0.0, max_iter=max_iter)
+        assert result.n_eval == calls == expected_calls
+        assert result.value == pytest.approx(1 / 3, rel=1e-14)
+
+    def test_evaluation_count_at_early_convergence(self) -> None:
+        calls = 0
+
+        def constant(x: float) -> float:
+            nonlocal calls
+            calls += 1
+            return 5.0
+
+        result = romberg(constant, 0, 1, max_iter=10)
+        assert result.n_eval == calls == 3
+        assert result.value == 5.0
+        assert result.error_estimate == 0.0
 
 
 class TestGaussianQuadrature:

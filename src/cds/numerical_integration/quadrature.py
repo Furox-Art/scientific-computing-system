@@ -18,6 +18,7 @@ import functools
 import math
 from collections.abc import Callable
 from dataclasses import dataclass
+from itertools import chain
 
 from cds.core._numeric import NEAR_ZERO
 
@@ -66,10 +67,16 @@ def trapezoid(
     if n < 1:
         raise ValueError("n must be >= 1")
     h = (b - a) / n
-    s = 0.5 * (f(a) + f(b))
-    for i in range(1, n):
-        s += f(a + i * h)
-    return h * s
+    fa, fb = f(a), f(b)
+    # Halve the larger factor so a subnormal step or sample is not lost.
+    left = (0.5 * fa) * h if abs(fa) > abs(h) else (0.5 * h) * fa
+    right = (0.5 * fb) * h if abs(fb) > abs(h) else (0.5 * h) * fb
+    return math.fsum(
+        chain(
+            (left, right),
+            (h * f(a + i * h) for i in range(1, n)),
+        )
+    )
 
 
 def simpson(
@@ -98,10 +105,14 @@ def simpson(
     if n < 2 or n % 2 != 0:
         raise ValueError("n must be an even integer >= 2")
     h = (b - a) / n
-    s = f(a) + f(b)
-    for i in range(1, n):
-        s += (4.0 if i % 2 == 1 else 2.0) * f(a + i * h)
-    return (h / 3.0) * s
+    scale = h / 3.0
+    # Apply the step size before the weights can overflow large samples.
+    return math.fsum(
+        chain(
+            (scale * f(a), scale * f(b)),
+            ((scale * (4.0 if i % 2 == 1 else 2.0)) * f(a + i * h) for i in range(1, n)),
+        )
+    )
 
 
 def simpson_38(
@@ -166,8 +177,8 @@ def romberg(
         raise ValueError("max_iter must be >= 1")
 
     width = b - a
-    # Total integrand evaluations across all levels: 1 + 1 + 2 + 4 + ... + 2^(m-1)
-    n_eval = 1
+    # Both endpoints are evaluated initially; refinements add 1, 2, 4, ... calls.
+    n_eval = 2
 
     # R[0][0]: single trapezoid
     r: list[list[float]] = [[0.5 * width * (f(a) + f(b))]]

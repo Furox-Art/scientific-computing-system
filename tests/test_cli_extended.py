@@ -9,11 +9,12 @@ the previous approach patched ``typer.prompt`` instead.
 from __future__ import annotations
 
 import json
+import math
 from pathlib import Path
 
 import pytest
 
-from cds.cli import main
+from cds.cli import EXIT_ERROR, EXIT_OK, main
 
 
 def test_cli_version(capsys: pytest.CaptureFixture[str]) -> None:
@@ -237,3 +238,78 @@ def test_cli_integrate_bad_n(capsys: pytest.CaptureFixture[str]) -> None:
 
     rc = main(["integrate", "sin", "-n", "0"])
     assert rc == 1
+
+
+@pytest.mark.parametrize(
+    ("method", "expected"), [("trap", 5.30280570117984e307), ("simpson", 5.196775833934615e307)]
+)
+@pytest.mark.parametrize("reverse", [False, True])
+def test_cli_integrate_large_finite_exp(
+    method: str, expected: float, reverse: bool, capsys: pytest.CaptureFixture[str]
+) -> None:
+    a, b = ("709", "708") if reverse else ("708", "709")
+    rc = main(["integrate", "exp", "--a", a, "--b", b, "--method", method, "-n", "2"])
+    captured = capsys.readouterr()
+    assert rc == EXIT_OK
+    result = float(captured.out.split("≈", 1)[1].split()[0])
+    assert math.isfinite(result)
+    # The CLI prints ten significant digits, not the full float precision.
+    assert result == pytest.approx(-expected if reverse else expected, rel=1e-9)
+    assert captured.err == ""
+
+
+@pytest.mark.parametrize("method", ["trap", "simpson"])
+@pytest.mark.parametrize("bound", ["a", "b"])
+@pytest.mark.parametrize("value", ["nan", "inf", "-inf"])
+def test_cli_integrate_rejects_nonfinite_bounds_before_evaluation(
+    method: str,
+    bound: str,
+    value: str,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    calls = 0
+
+    def integrand(x: float) -> float:
+        nonlocal calls
+        calls += 1
+        return 1.0
+
+    monkeypatch.setattr(math, "exp", integrand)
+    rc = main(["integrate", "exp", f"--{bound}={value}", "--method", method, "-n", "2"])
+    captured = capsys.readouterr()
+    assert rc == EXIT_ERROR
+    assert "Error" in captured.out
+    assert "finite" in captured.out
+    assert "≈" not in captured.out
+    assert captured.err == ""
+    assert calls == 0
+
+
+@pytest.mark.parametrize("method", ["trap", "simpson"])
+@pytest.mark.parametrize("b", ["2e200", "1e200"])
+def test_cli_integrate_rejects_nonfinite_result(
+    method: str, b: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # x*x overflows to inf; a zero interval produces nan rather than inf.
+    rc = main(["integrate", "x2", "--a", "1e200", "--b", b, "--method", method, "-n", "2"])
+    captured = capsys.readouterr()
+    assert rc == EXIT_ERROR
+    assert "Error" in captured.out
+    assert "finite" in captured.out
+    assert "≈" not in captured.out
+    assert captured.err == ""
+
+
+@pytest.mark.parametrize("method", ["trap", "simpson"])
+def test_cli_integrate_reports_real_overflow(
+    method: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # math.exp(710) raises a real OverflowError; do not mock the exception.
+    rc = main(["integrate", "exp", "--a", "709", "--b", "710", "--method", method, "-n", "2"])
+    captured = capsys.readouterr()
+    assert rc == EXIT_ERROR
+    assert "Error" in captured.out
+    assert "≈" not in captured.out
+    assert "Traceback" not in captured.out + captured.err
+    assert captured.err == ""
