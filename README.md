@@ -180,7 +180,7 @@ The package installs a `cds` command with 13 subcommands:
 
 ```console
 $ cds --version
-System version 2.2.27
+System version 2.2.28
 $ cds constants        # physical constants table
 ```
 

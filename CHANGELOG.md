@@ -19,6 +19,17 @@ a git tag in this repository or on `origin` (checked with `git ls-remote --tags`
 Any retroactive `v2.2.6` or `v2.2.7` tag should point at those commits. This note records
 what the history supports; it does not claim that a tag exists.
 
+## [v2.2.28] - 2026-12-04
+
+### Fixed
+
+- `trapezoid` and `simpson` accumulate with `math.fsum` and apply the step size
+  before the sample weights, so large samples no longer overflow and a subnormal
+  step or sample is not lost.
+- `romberg` counts both endpoint evaluations in its total evaluation count.
+- `cds integrate` rejects non-finite bounds and non-finite results, and reports
+  an `OverflowError` as an error instead of a traceback.
+
 ## [v2.2.27] - 2026-12-02
 
 ### Changed
