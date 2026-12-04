@@ -1,0 +1,30 @@
+name: help wanted label
+
+# Marks every new issue as needing a human pull request; no bot opens PRs here.
+
+on:
+  issues:
+    types: [opened]
+
+permissions:
+  contents: read
+
+jobs:
+  label:
+    name: Label the issue for a human pull request
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Ask for a human pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ITEM_NUMBER: ${{ github.event.issue.number }}
+          LABEL: help wanted
+        run: |
+          if ! gh label list --repo "$GITHUB_REPOSITORY" --limit 200 --json name --jq '.[].name' | grep -qxF "$LABEL"; then
+            gh label create "$LABEL" --repo "$GITHUB_REPOSITORY" --color 008672 --description "A human should open a pull request to resolve this"
+          fi
+          gh issue edit "$ITEM_NUMBER" --repo "$GITHUB_REPOSITORY" --add-label "$LABEL"
