@@ -96,7 +96,7 @@ jobs:
       # CONFIG GUARD: if the shared App is not configured yet, stop cleanly
       # with a green job instead of letting create-github-app-token throw
       # "Input required and not supplied: app-id". Mirrors the guard in
-      # benchmarks.yml / bot-reviewer.yml; once BOT_APP_ID is set this branch
+      # benchmarks.yml; once BOT_APP_ID is set this branch
       # is always taken.
       - name: Check App credentials configured
         id: cfg
@@ -117,7 +117,7 @@ jobs:
       # PRs stuck at `action_required` (0s) under branch protection. A
       # short-lived GitHub App installation token is exempt, so the required
       # checks fire and the PR can merge without a manual nudge. The same App
-      # serves benchmarks.yml, changelog.yml, and bot-reviewer.yml.
+      # serves benchmarks.yml and changelog.yml.
       - name: Generate GitHub App token (triggers downstream CI)
         id: app-token
         if: steps.cfg.outputs.configured == 'true'

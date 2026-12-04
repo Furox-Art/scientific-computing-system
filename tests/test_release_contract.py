@@ -9,6 +9,7 @@ CI_WORKFLOW = ROOT / ".github" / "workflows" / "tests.yml"
 REGISTRY_WORKFLOW = ROOT / ".github" / "workflows" / "pypi-release-policy.yml"
 CHANGELOG_WORKFLOW = ROOT / ".github" / "workflows" / "changelog.yml"
 PR_AUTOMATION_WORKFLOW = ROOT / ".github" / "workflows" / "pr-automation.yml"
+BOT_REVIEWER_WORKFLOW = ROOT / ".github" / "workflows" / "bot-reviewer.yml"
 LEGACY_ATTEST_WORKFLOW = ROOT / ".github" / "workflows" / "attest.yml"
 BUILD_LOCK = ROOT / "requirements-build.lock"
 
@@ -198,12 +199,12 @@ def test_changelog_dispatch_validates_the_tag_before_using_it() -> None:
     assert "args: --verbose --tag ${{ inputs.tag }}" not in changelog
 
 
-def test_pr_automation_validates_dispatch_input_through_env() -> None:
-    workflow = _text(PR_AUTOMATION_WORKFLOW)
-    assert "parseInt('${{ inputs.pr_number }}')" not in workflow
-    assert "REQUESTED_PR_NUMBER: ${{ inputs.pr_number }}" in workflow
-    assert "/^[1-9][0-9]{0,9}$/" in workflow
-    assert "core.setFailed" in workflow
+def test_no_bot_workflow_writes_to_pull_requests() -> None:
+    for workflow in (PR_AUTOMATION_WORKFLOW, BOT_REVIEWER_WORKFLOW):
+        assert not workflow.exists(), (
+            f"{workflow.name} writes to pull requests as a bot; labeling, "
+            "commenting and approving are reserved for humans"
+        )
 
 
 def test_runtime_lock_gate_does_not_claim_to_audit_an_empty_lock() -> None:

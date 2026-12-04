@@ -1,3 +1,5 @@
+# Version updates are disabled on purpose: every entry below sets
+# open-pull-requests-limit: 0, so Dependabot opens no pull requests.
 version: 2
 # NOTE: `commit-message` is an object with a `prefix` key. A bare
 # `commit-message-prefix` is not in the schema, and Dependabot rejects the
@@ -7,7 +9,7 @@ version: 2
 updates:
   - package-ecosystem: "github-actions"
     directory: "/"
-    open-pull-requests-limit: 2
+    open-pull-requests-limit: 0
     schedule:
       interval: "weekly"
     labels:
@@ -33,7 +35,7 @@ updates:
           - patch
   - package-ecosystem: "pip"
     directory: "/"
-    open-pull-requests-limit: 2
+    open-pull-requests-limit: 0
     schedule:
       interval: "weekly"
     labels:

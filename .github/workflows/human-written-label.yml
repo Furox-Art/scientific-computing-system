@@ -1,0 +1,35 @@
+name: human-written label
+
+on:
+  issues:
+    types: [opened]
+  pull_request:
+    types: [opened]
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: write
+
+jobs:
+  label:
+    name: Label human-authored item
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Label issue opened by a human
+        if: github.event_name == 'issues' && github.event.issue.user.type != 'Bot'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ITEM_NUMBER: ${{ github.event.issue.number }}
+        run: |
+          gh label create human-written --repo "$GITHUB_REPOSITORY" --color 1d76db --description "Authored by a human, not a bot" --force
+          gh issue edit "$ITEM_NUMBER" --repo "$GITHUB_REPOSITORY" --add-label human-written
+      - name: Label pull request opened by a human
+        if: github.event_name == 'pull_request' && github.event.pull_request.user.type != 'Bot' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ITEM_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          gh label create human-written --repo "$GITHUB_REPOSITORY" --color 1d76db --description "Authored by a human, not a bot" --force
+          gh pr edit "$ITEM_NUMBER" --repo "$GITHUB_REPOSITORY" --add-label human-written
