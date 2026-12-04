@@ -26,7 +26,7 @@ Planned direction for CDS. All work maintains the **zero-dependency, pure Python
 - [x] ~~Sigstore release attestation~~ (`actions/attest-build-provenance@v2`)
 - [x] ~~Branch protection on main~~ (1 PR reviewer, linear history, no force push, no deletes): **superseded** by the "Protect main" repository ruleset (`22853801`, active, `~DEFAULT_BRANCH`): **0 required approvals**, review-thread resolution required, stale reviews dismissed on push, 9 strict required status checks, force pushes and deletions blocked. Linear history is *not* enforced (merge, squash and rebase all remain allowed). _Verified 2026-11-06 via the rulesets API._
 - [x] ~~Threat model in SECURITY.md~~ (in-scope vs out-of-scope, user best practices)
-- [x] ~~Türkçe başlangıç rehberi~~ (`docs/getting-started.tr.md`)
+- [~] ~~Türkçe başlangıç rehberi~~ (`docs/getting-started.tr.md`): **removed** — the page was deleted in `c96f0b8` ("docs: English-only — remove Turkish getting-started page"). The docs site is English-only; this entry is not a claim that the file exists.
 - [x] ~~Signed commits guide in CONTRIBUTING.md~~ (SSH or GPG)
 
 ## v1.0.0 — Stability RELEASE (Released 2026-06-18)

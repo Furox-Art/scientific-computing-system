@@ -70,7 +70,7 @@ the surface readable and the import cost low.
 src/cds/
 ├── __init__.py          # Top-level re-exports (cds.core, cds.stats, …)
 ├── __main__.py          # `python -m cds` entry point
-├── cli.py               # argparse CLI (cds <command>) — pure stdlib, no deps
+├── cli/                # argparse CLI (cds <command>) — pure stdlib, no deps
 ├── core/                # Shared primitives: numeric helpers, models
 ├── math_utils/          # Numerical calculus, linear algebra, eigenvalues
 ├── scientific/          # constants.py, formulas.py (physics)
@@ -106,7 +106,7 @@ import from `core/` but `core/` does not import domain modules.
   heavy dependency to a module in `src/cds/` to make a function "faster". If a
   feature genuinely needs one, gate it behind an optional extra (see
   `pyproject.toml` `[project.optional-dependencies]`, e.g. `cds[pandas]`).
-  `tests/test_zero_dependencies.py` enforces this claim in CI.
+  `tests/test_runtime_dependency_graph.py` enforces this claim in CI.
 - **Typed:** `src/cds/py.typed` marks the package as PEP 561 typed. Keep public
   signatures annotated; `mypy` runs in pre-commit and CI.
 
@@ -128,13 +128,22 @@ the input domain.
 
 ### CLI
 
-`cli.py` registers Typer commands. New commands take primitive arguments (parsed
-by Typer) and delegate to the relevant module, keep the CLI thin and push logic
-into the domain module so it stays callable from Python directly.
+`src/cds/cli/` registers `argparse` commands. New commands take primitive
+arguments (parsed by `argparse`) and delegate to the relevant module, keep the
+CLI thin and push logic into the domain module so it stays callable from Python
+directly. The CLI is pure stdlib — there is no `typer`/`rich` dependency
+(`src/cds/cli/_parser.py` owns the parser wiring, `src/cds/cli/_handlers.py`
+owns one handler per subcommand).
 
 ## Pre-commit Hooks
 
-The repo uses pre-commit to run Ruff (lint + format) and Mypy (type check) on every commit. CI runs the same checks, so locally catching them first saves a CI round-trip.
+The repo uses pre-commit to run Ruff (lint + format) and the standard
+file-hygiene hooks on every commit. **Mypy is deliberately not a hook** — see
+`.pre-commit-config.yaml`: the hook's isolated venv has no optional-extra stubs,
+so `cds/data_analysis/pandas_io.py` would fail there. Mypy is gated in CI
+(`mypy src/` and `mypy tests/`) and you can run `mypy src/` locally in a dev
+environment that has the extras. CI runs the same Ruff checks, so locally
+catching them first saves a CI round-trip.
 
 ```bash
 # Install hooks (one-time, after clone)
@@ -260,7 +269,8 @@ python examples/hypothesis_custom_generator.py
 
 ## CLI and Hypothesis Contributions
 
-- CLI uses Typer + Rich. New commands go in `src/cds/cli.py`
+- CLI is pure stdlib `argparse` (no Typer, no Rich). New commands go in
+  `src/cds/cli/` — parser wiring in `_parser.py`, the handler in `_handlers.py`
 - Keep help text concise and useful (`cds --help`)
 - For the hypothesis module (core to "cognitive discovery"):
   - Improve `PromptTemplate` or offline generator
