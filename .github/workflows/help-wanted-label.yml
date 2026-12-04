@@ -22,9 +22,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           ITEM_NUMBER: ${{ github.event.issue.number }}
-          LABEL: help wanted
         run: |
-          if ! gh label list --repo "$GITHUB_REPOSITORY" --limit 200 --json name --jq '.[].name' | grep -qxF "$LABEL"; then
-            gh label create "$LABEL" --repo "$GITHUB_REPOSITORY" --color 008672 --description "A human should open a pull request to resolve this"
-          fi
-          gh issue edit "$ITEM_NUMBER" --repo "$GITHUB_REPOSITORY" --add-label "$LABEL"
+          labels=$(gh label list --repo "$GITHUB_REPOSITORY" --limit 200 --json name --jq '.[].name')
+          printf '%s\n' "$labels" | grep -qxF "help wanted" || gh label create "help wanted" --repo "$GITHUB_REPOSITORY" --color 008672 --description "A human should open a pull request to resolve this"
+          printf '%s\n' "$labels" | grep -qxF "good first issue" || gh label create "good first issue" --repo "$GITHUB_REPOSITORY" --color 7057ff --description "A newcomer-friendly issue a human can pick up"
+          gh issue edit "$ITEM_NUMBER" --repo "$GITHUB_REPOSITORY" --add-label "help wanted,good first issue"
