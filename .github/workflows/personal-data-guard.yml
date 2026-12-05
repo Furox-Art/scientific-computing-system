@@ -1,0 +1,137 @@
+name: personal data guard
+
+# The history of this repository was rewritten to remove a personal Gmail
+# address from commit identities, commit messages and file contents. A pull
+# request opened from a fork that still carries the pre-rewrite history would
+# put it back, so this job fails such a pull request.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+# The job only reads the repository.
+permissions:
+  contents: read
+
+concurrency:
+  group: personal-data-guard-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  no-personal-email:
+    name: no personal email address
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The scan walks every commit the pull request brings in; a shallow
+          # checkout would silently reduce it to the single head commit.
+          fetch-depth: 0
+      - name: Reject a personal email address in this pull request
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          set -euo pipefail
+
+          # The needle is assembled at run time: this file is part of the tree
+          # the scan reads, so it must not contain the pattern it searches for.
+          host='gmail.com'
+          DOMAIN="@${host}"
+
+          # Reports commit SHAs and file paths only: a failing run must never put
+          # the address itself back into a public build log.
+          scan() {
+            local repo="$1" base="$2" head="$3"
+            local range
+            if [ -n "$base" ] && git -C "$repo" cat-file -e "${base}^{commit}" 2>/dev/null; then
+              range="${base}..${head}"
+            else
+              # An unresolvable base (first push, force-pushed rewrite) falls back
+              # to the whole history of the head commit instead of scanning nothing.
+              range="$head"
+            fi
+
+            local hits=0 sha path commits files
+            commits="$(git -C "$repo" rev-list "$range")"
+            while read -r sha; do
+              [ -n "$sha" ] || continue
+              if git -C "$repo" log -1 --format='%ae%n%ce%n%B' "$sha" | grep -qiF "$DOMAIN"; then
+                echo "  commit $sha carries a personal email address in its identity or message"
+                hits=1
+              fi
+            done <<< "$commits"
+
+            files="$(git -C "$repo" grep -I -l -i -F "$DOMAIN" "$head" -- . 2>/dev/null || true)"
+            while read -r path; do
+              [ -n "$path" ] || continue
+              echo "  file $path carries a personal email address"
+              hits=1
+            done <<< "$files"
+
+            return "$hits"
+          }
+
+          echo "== negative control: the scanner must reject a personal address =="
+          tmp="$(mktemp -d)"
+          trap 'rm -rf "$tmp"' EXIT
+
+          new_repo() {
+            local dir="$tmp/$1"
+            mkdir -p "$dir"
+            git -C "$dir" init -q . 2>/dev/null
+            git -C "$dir" config user.name "guard self test"
+            git -C "$dir" config user.email "guard-self-test@example.invalid"
+            printf 'clean\n' > "$dir/file.txt"
+            git -C "$dir" add file.txt
+            git -C "$dir" commit -q -m "clean commit"
+          }
+
+          synthetic="guard-selftest-$$"
+          synthetic="${synthetic}${DOMAIN}"
+
+          new_repo clean
+          clean_head="$(git -C "$tmp/clean" rev-parse HEAD)"
+          if ! scan "$tmp/clean" "$clean_head" "$clean_head"; then
+            echo "::error::the scanner rejected a clean range; it cannot be trusted"
+            exit 1
+          fi
+
+          new_repo identity
+          identity_base="$(git -C "$tmp/identity" rev-parse HEAD)"
+          git -C "$tmp/identity" -c user.email="$synthetic" commit -q --allow-empty \
+            -m "synthetic identity"
+          if scan "$tmp/identity" "$identity_base" "$(git -C "$tmp/identity" rev-parse HEAD)"; then
+            echo "::error::the scanner accepted a commit whose identity carries a personal address"
+            exit 1
+          fi
+
+          new_repo message
+          message_base="$(git -C "$tmp/message" rev-parse HEAD)"
+          git -C "$tmp/message" commit -q --allow-empty -m "contact $synthetic"
+          if scan "$tmp/message" "$message_base" "$(git -C "$tmp/message" rev-parse HEAD)"; then
+            echo "::error::the scanner accepted a commit message carrying a personal address"
+            exit 1
+          fi
+
+          new_repo content
+          content_base="$(git -C "$tmp/content" rev-parse HEAD)"
+          printf 'contact: %s\n' "$synthetic" > "$tmp/content/contact.txt"
+          git -C "$tmp/content" add contact.txt
+          git -C "$tmp/content" commit -q -m "synthetic file content"
+          if scan "$tmp/content" "$content_base" "$(git -C "$tmp/content" rev-parse HEAD)"; then
+            echo "::error::the scanner accepted a file carrying a personal address"
+            exit 1
+          fi
+
+          echo "== scan: every commit and the tree this pull request would produce =="
+          if ! scan . "${BASE_SHA:-}" "$(git rev-parse HEAD)"; then
+            echo "::error::a personal email address would reach the repository; see the commits and files above"
+            exit 1
+          fi
+          echo "no personal email address in this pull request"
