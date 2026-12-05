@@ -232,6 +232,38 @@ and the scientific backends on top.
 Issues and PRs welcome; see [CONTRIBUTING.md](CONTRIBUTING.md) and
 [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
 
+## Releasing
+
+Releases are automated; there is no manual upload step. A release starts when a
+version bump lands on `main` and CI passes.
+
+- **PyPI — `release.yml` (`Release`)** is the single publish authority for PyPI
+  and GitHub release metadata. It is triggered by `workflow_run` when the `CI`
+  workflow completes, and proceeds only for a successful push run on `main` of
+  this repository. It binds to that exact CI-tested commit, re-runs the
+  version-discipline and lockstep guards, builds the sdist and wheel with a
+  hash-locked toolchain, validates and smoke-tests the artifacts, attests build
+  provenance, publishes with `pypa/gh-action-pypi-publish` (Trusted Publishing,
+  `id-token: write`), creates the immutable `v<version>` tag, and creates a
+  metadata-only GitHub Release. Its `workflow_dispatch` is a tag-only recovery
+  path: it never publishes — it tags a version that is already on PyPI and
+  creates the GitHub Release the post-publish step may have missed, and fails
+  closed for an unpublished version.
+- **npm — `npm-publish.yml` (`npm Publish`)** is the sole npm publish authority.
+  It runs when `Release` completes and proceeds only if that run's PyPI publish
+  job succeeded, and every path requires the exact version to already exist on
+  PyPI. The default is OIDC trusted publishing with `--provenance`;
+  `use_token_fallback=true` is a break-glass token mode that publishes without
+  provenance.
+- **`sign-release.yml`** attaches a source archive plus a keyless cosign
+  `.sigstore` bundle to the GitHub Release the publish workflow already created.
+- **`pypi-release-policy.yml`** enforces the distribution-free GitHub Release
+  policy: it removes forbidden wheel/sdist assets from a matching release and
+  verifies the public PyPI state, reading only the public PyPI JSON API.
+- **`changelog.yml`** is manual-only: it regenerates `CHANGELOG.md` with
+  git-cliff for a given tag and opens or updates a single PR on the fixed
+  branch `chore/changelog-regen` for review.
+
 ## Related projects
 
 Part of the Furox scientific-computing portfolio: independently versioned projects that pair agent-facing interfaces (MCP servers and Agent Skills) with deterministic, fail-closed verification.

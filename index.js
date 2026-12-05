@@ -7,7 +7,7 @@
  *
  *     python -m cds [args...]
  *
- * Two rules are enforced by `npm test` (npm.test.mjs) and by CI:
+ * Two rules are enforced by `npm test` (npm.test.js) and by CI:
  *
  *   1. The interpreter invocation must target the `cds` module. The PyPI
  *      distribution is named `scientific-computing-system`, but its *import*
