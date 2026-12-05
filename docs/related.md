@@ -19,6 +19,6 @@ page for which artifact a given version corresponds to.
     For `scientific-computing-system` specifically, PyPI releases carry PEP 740
     provenance and npm releases carry attestations from `2.2.3` onward. npm
     `1.0.0` through `2.2.2` have none, and neither registry attests `2.2.7`. The
-    current npm release, `2.2.29`, is attested. See
+    current npm release, `2.2.30`, is attested. See
     [SECURITY.md](https://github.com/Furox-Art/scientific-computing-system/blob/main/SECURITY.md#distribution-channels-and-provenance)
     for the details.

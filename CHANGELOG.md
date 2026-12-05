@@ -19,6 +19,13 @@ a git tag in this repository or on `origin` (checked with `git ls-remote --tags`
 Any retroactive `v2.2.6` or `v2.2.7` tag should point at those commits. This note records
 what the history supports; it does not claim that a tag exists.
 
+## [v2.2.30] - 2026-12-05
+
+### Changed
+
+- Maintenance release: version metadata only. No behaviour, API or dependency
+  change; the npm launcher and the Python distribution stay in lockstep.
+
 ## [v2.2.29] - 2026-12-05
 
 ### Changed
