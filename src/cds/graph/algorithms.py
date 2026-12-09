@@ -11,7 +11,10 @@ from __future__ import annotations
 import heapq
 import math
 from collections import deque
+from collections.abc import Iterator
 from dataclasses import dataclass, field
+
+from cds.core._numeric import finite_number, require_integer
 
 
 @dataclass
@@ -37,6 +40,11 @@ class Graph:
 
     def add_edge(self, u: int, v: int, weight: float = 1.0) -> None:
         """Add an edge from u to v (and v to u if undirected)."""
+        u = require_integer(u, "u")
+        v = require_integer(v, "v")
+        if u < 0 or v < 0:
+            raise ValueError("vertex indices must be non-negative")
+        weight = finite_number(weight, "weight")
         self.adj.setdefault(u, []).append((v, weight))
         if not self.directed:
             self.adj.setdefault(v, []).append((u, weight))
@@ -118,6 +126,7 @@ def dijkstra(
         visited.add(u)
 
         for v, w in graph.adj.get(u, []):
+            w = finite_number(w, "weight")
             if w < 0:
                 raise ValueError("negative edge weights not supported")
             new_dist = d + w
@@ -229,17 +238,28 @@ def has_cycle(graph: Graph) -> bool:
     WHITE, GRAY, BLACK = 0, 1, 2
     color: dict[int, int] = {i: WHITE for i in range(graph.n_vertices)}
 
-    def _dfs(u: int) -> bool:
-        color[u] = GRAY
-        for v, _ in graph.adj.get(u, []):
-            if color[v] == GRAY:
-                return True
-            if color[v] == WHITE and _dfs(v):
-                return True
-        color[u] = BLACK
-        return False
-
-    return any(_dfs(v) for v in range(graph.n_vertices) if color[v] == WHITE)
+    for start in range(graph.n_vertices):
+        if color[start] != WHITE:
+            continue
+        color[start] = GRAY
+        stack: list[tuple[int, Iterator[tuple[int, float]]]] = [
+            (start, iter(graph.adj.get(start, [])))
+        ]
+        while stack:
+            node, neighbours = stack[-1]
+            descended = False
+            for neighbour, _weight in neighbours:
+                if color[neighbour] == GRAY:
+                    return True
+                if color[neighbour] == WHITE:
+                    color[neighbour] = GRAY
+                    stack.append((neighbour, iter(graph.adj.get(neighbour, []))))
+                    descended = True
+                    break
+            if not descended:
+                color[node] = BLACK
+                stack.pop()
+    return False
 
 
 def degree(graph: Graph, v: int) -> int:

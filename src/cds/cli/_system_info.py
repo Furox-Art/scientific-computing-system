@@ -33,6 +33,15 @@ _MODULE_INFO: tuple[tuple[str, str], ...] = (
     ("cds.graph", "Graph traversal, shortest paths, MST, topological sort"),
     ("cds.nlp", "Educational tokenizer, embeddings, attention, MiniGPT"),
     ("cds.plot", "Optional matplotlib scientific plots"),
+    ("cds.bayes", "Bayesian conjugate analysis: Beta-Binomial, Gamma-Poisson, Normal-Normal"),
+    ("cds.causal", "Conservative, assumption-gated causal effect estimators"),
+    ("cds.core", "Core data models (Domain, Hypothesis) and shared numeric guards"),
+    ("cds.fractals", "Fractal geometry: escape-time and IFS fractals"),
+    ("cds.genetics", "DNA sequence analysis helpers"),
+    ("cds.infotheory", "Entropy, divergence and mutual-information measures"),
+    ("cds.interpolate", "Interpolation on 1-D samples and regular rectangular grids"),
+    ("cds.pde", "Finite-difference PDE solvers on uniform 1-D grids"),
+    ("cds.wavelets", "Haar wavelet transforms (DWT/IDWT)"),
 )
 
 

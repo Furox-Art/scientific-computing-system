@@ -7,6 +7,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from enum import Enum
 
+from cds.core._numeric import finite_number
+
 
 class MultipleTestingMethod(str, Enum):
     """Supported family-wise error and false-discovery-rate procedures."""
@@ -36,8 +38,11 @@ class MultipleTestingResult:
 def _validate(p_values: Sequence[float], alpha: float) -> tuple[float, ...]:
     if not math.isfinite(alpha) or not 0.0 < alpha < 1.0:
         raise ValueError("alpha must be finite and strictly between 0 and 1")
-    values = tuple(float(value) for value in p_values)
-    if any(not math.isfinite(value) or value < 0.0 or value > 1.0 for value in values):
+    try:
+        values = tuple(finite_number(value, "p-value") for value in p_values)
+    except ValueError as exc:
+        raise ValueError("p-values must be finite and between 0 and 1") from exc
+    if any(value < 0.0 or value > 1.0 for value in values):
         raise ValueError("p-values must be finite and between 0 and 1")
     return values
 

@@ -32,6 +32,7 @@ import math
 from collections.abc import Callable
 from dataclasses import dataclass
 
+from cds.core._numeric import finite_number, integer_at_least
 from cds.stats.hypothesis_tests import t_sf
 
 __all__ = [
@@ -273,15 +274,19 @@ def power_proportion_test(
             alpha lies outside (0, 1).
     """
     for name, p in (("p1", p1), ("p2", p2)):
-        if not 0.0 <= p <= 1.0:
+        proportion = finite_number(p, name)
+        if not 0.0 <= proportion <= 1.0:
             raise ValueError(f"{name} must lie in [0, 1]")
-    if n_per_group < 2:
-        raise ValueError("n_per_group must be >= 2")
+    n_per_group = integer_at_least(n_per_group, "n_per_group", 2)
     _validate_alpha(alpha)
     n = float(n_per_group)
     p_bar = 0.5 * (p1 + p2)
     se_null = math.sqrt(2.0 * p_bar * (1.0 - p_bar) / n)
     se_alt = math.sqrt((p1 * (1.0 - p1) + p2 * (1.0 - p2)) / n)
+    if se_alt == 0.0:
+        # Both proportions sit on the same boundary (0 or 1): no variability
+        # under either hypothesis, so power collapses to the test size.
+        return float(alpha)
     diff = p1 - p2
     threshold = _critical_z(alpha, two_sided) * se_null
     upper = _norm_sf((threshold - diff) / se_alt)

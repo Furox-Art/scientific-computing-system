@@ -13,6 +13,8 @@ from __future__ import annotations
 
 import math
 
+from cds.core._numeric import finite_number
+
 __all__ = [
     "cross_entropy",
     "entropy",
@@ -28,6 +30,7 @@ def _validate_base(base: float) -> None:
     Raises:
         ValueError: if ``base <= 0`` or ``base == 1`` (within floating tolerance).
     """
+    base = finite_number(base, "base")
     if base <= 0 or math.isclose(base, 1.0):
         raise ValueError("base must be positive and not equal to 1")
 

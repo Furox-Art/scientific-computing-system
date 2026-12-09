@@ -13,6 +13,8 @@ from pathlib import Path
 from types import ModuleType
 from typing import Any
 
+from cds.core._numeric import finite_number
+
 
 @dataclass(frozen=True)
 class FileProfile:
@@ -37,9 +39,7 @@ class OnlineMoments:
     m2: float = 0.0
 
     def update(self, value: float) -> None:
-        value = float(value)
-        if not math.isfinite(value):
-            raise ValueError("online moments require finite values")
+        value = finite_number(value, "value")
         self.count += 1
         delta = value - self.mean
         self.mean += delta / self.count
@@ -101,14 +101,15 @@ class StreamingLinearAccumulator:
             raise ValueError("max_features must be positive")
 
     def update(self, features: Sequence[float], target: float) -> None:
-        values = [float(value) for value in features]
-        y = float(target)
+        try:
+            values = [finite_number(value, "feature") for value in features]
+            y = finite_number(target, "target")
+        except ValueError as exc:
+            raise ValueError("streaming linear fit requires finite values") from exc
         if not values:
             raise ValueError("streaming linear fit requires at least one feature")
         if len(values) > self.max_features:
             raise ValueError("feature count exceeds max_features")
-        if any(not math.isfinite(value) for value in values) or not math.isfinite(y):
-            raise ValueError("streaming linear fit requires finite values")
 
         if self._feature_count is None:
             self._feature_count = len(values)
@@ -141,11 +142,14 @@ class StreamingLinearAccumulator:
             raise ValueError("insufficient rows for an identifiable linear fit")
         beta = _solve_dense(self._xtx, self._xty)
         rss = max(0.0, self._yty - sum(value * rhs for value, rhs in zip(beta, self._xty)))
+        rmse = math.sqrt(rss / self.rows_seen)
+        if not all(math.isfinite(value) for value in beta) or not math.isfinite(rmse):
+            raise OverflowError("streaming linear fit overflow: coefficients are not finite")
         return StreamingLinearFit(
             intercept=beta[0],
             coefficients=tuple(beta[1:]),
             rows_seen=self.rows_seen,
-            rmse=math.sqrt(rss / self.rows_seen),
+            rmse=rmse,
         )
 
 

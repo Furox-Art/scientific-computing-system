@@ -14,6 +14,8 @@ from __future__ import annotations
 
 import math
 
+from cds.core._numeric import finite_number
+
 MAX_ITER = 200
 EPS = 3.0e-12
 FPMIN = 1.0e-300
@@ -24,6 +26,9 @@ def gammln(x: float) -> float:
 
     Reference: Numerical Recipes §6.1; Lanczos (1964).
     """
+    x = finite_number(x, "x")
+    if x <= 0:
+        raise ValueError("x must be positive")
     cof = [
         76.18009172947146,
         -86.50532032941677,
@@ -94,6 +99,8 @@ def gcf(a: float, x: float) -> float:
 
 def gammp(a: float, x: float) -> float:
     """Regularized lower incomplete gamma function P(a, x)."""
+    a = finite_number(a, "a")
+    x = finite_number(x, "x")
     if x < 0.0 or a <= 0.0:
         raise ValueError("a must be > 0 and x must be >= 0 (regularized incomplete gamma P(a, x))")
     if x < a + 1.0:
@@ -103,6 +110,8 @@ def gammp(a: float, x: float) -> float:
 
 def gammq(a: float, x: float) -> float:
     """Regularized upper incomplete gamma function Q(a, x) = 1 - P(a, x)."""
+    a = finite_number(a, "a")
+    x = finite_number(x, "x")
     if x < 0.0 or a <= 0.0:
         raise ValueError("a must be > 0 and x must be >= 0 (regularized incomplete gamma Q(a, x))")
     if x < a + 1.0:
@@ -155,6 +164,11 @@ def betai(a: float, b: float, x: float) -> float:
 
     Reference: Numerical Recipes §6.4 (betai).
     """
+    a = finite_number(a, "a")
+    b = finite_number(b, "b")
+    x = finite_number(x, "x")
+    if a <= 0.0 or b <= 0.0:
+        raise ValueError("a and b must be positive for the incomplete beta function I_x(a, b)")
     if x < 0.0 or x > 1.0:
         raise ValueError("x must be in [0, 1] for the incomplete beta function I_x(a, b)")
     if x == 0.0 or x == 1.0:

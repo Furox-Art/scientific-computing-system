@@ -6,6 +6,7 @@ import math
 from collections.abc import Sequence
 from dataclasses import dataclass
 
+from cds.core._numeric import finite_number
 from cds.validation.report import CheckStatus, ValidationCheck
 
 
@@ -54,12 +55,12 @@ class OODReport:
 
 
 def _finite_vector(values: Sequence[float], *, name: str) -> tuple[float, ...]:
-    result = tuple(float(value) for value in values)
-    if not result:
+    if not values:
         raise ValueError(f"{name} must not be empty")
-    if any(not math.isfinite(value) for value in result):
-        raise ValueError(f"{name} must contain only finite values")
-    return result
+    try:
+        return tuple(finite_number(value, name) for value in values)
+    except ValueError as exc:
+        raise ValueError(f"{name} must contain only finite values") from exc
 
 
 def empirical_ks_distance(reference: Sequence[float], current: Sequence[float]) -> float:

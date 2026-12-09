@@ -52,6 +52,7 @@ LOCKED_FILES = (
     "codemeta.json",
     "CHANGELOG.md",
     "CITATION.cff",
+    "SKILL.md",
     "src/cds",
 )
 

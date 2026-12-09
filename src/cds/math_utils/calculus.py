@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
+from cds.core._numeric import finite_number, integer_at_least
+
 
 def derivative(f: Callable[[float], float], x: float, h_base: float = 1e-7) -> float:
     """Central difference approximation with adaptive step size."""
@@ -13,6 +15,9 @@ def derivative(f: Callable[[float], float], x: float, h_base: float = 1e-7) -> f
 
 def integral(f: Callable[[float], float], a: float, b: float, n: int = 1000) -> float:
     """Simpson's rule for numerical integration."""
+    n = integer_at_least(n, "n", 1)
+    a = finite_number(a, "a")
+    b = finite_number(b, "b")
     if n % 2 != 0:
         n += 1
     h = (b - a) / n

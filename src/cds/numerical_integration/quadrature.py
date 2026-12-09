@@ -20,7 +20,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from itertools import chain
 
-from cds.core._numeric import NEAR_ZERO
+from cds.core._numeric import NEAR_ZERO, finite_number, integer_at_least
 
 
 @dataclass
@@ -64,8 +64,9 @@ def trapezoid(
     Raises:
         ValueError: if ``n < 1``.
     """
-    if n < 1:
-        raise ValueError("n must be >= 1")
+    n = integer_at_least(n, "n", 1)
+    a = finite_number(a, "a")
+    b = finite_number(b, "b")
     h = (b - a) / n
     fa, fb = f(a), f(b)
     # Halve the larger factor so a subnormal step or sample is not lost.
@@ -102,8 +103,11 @@ def simpson(
     Raises:
         ValueError: if ``n`` is not an even number ``>= 2``.
     """
-    if n < 2 or n % 2 != 0:
+    n = integer_at_least(n, "n", 2)
+    if n % 2 != 0:
         raise ValueError("n must be an even integer >= 2")
+    a = finite_number(a, "a")
+    b = finite_number(b, "b")
     h = (b - a) / n
     scale = h / 3.0
     # Apply the step size before the weights can overflow large samples.
@@ -138,8 +142,11 @@ def simpson_38(
     Raises:
         ValueError: if ``n`` is not a multiple of 3 ``>= 3``.
     """
-    if n < 3 or n % 3 != 0:
+    n = integer_at_least(n, "n", 3)
+    if n % 3 != 0:
         raise ValueError("n must be a multiple of 3 and >= 3")
+    a = finite_number(a, "a")
+    b = finite_number(b, "b")
     h = (b - a) / n
     s = f(a) + f(b)
     for i in range(1, n):
@@ -332,8 +339,12 @@ def adaptive_simpson(
     def _simpson(fa: float, fm: float, fb: float, a: float, b: float) -> float:
         return (b - a) / 6.0 * (fa + 4.0 * fm + fb)
 
-    if max_depth < 1:
-        raise ValueError("max_depth must be >= 1")
+    max_depth = integer_at_least(max_depth, "max_depth", 1)
+    tol = finite_number(tol, "tol")
+    if tol <= 0:
+        raise ValueError("tol must be positive")
+    a = finite_number(a, "a")
+    b = finite_number(b, "b")
 
     counter = {"n": 0}
     # Sum of the accepted 1/15-scaled Lyness estimates: a first-order estimate of

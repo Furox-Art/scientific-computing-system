@@ -3,7 +3,7 @@
 
 This is the *lockstep* gate. ``scripts/check_version_discipline.py`` answers a
 different question -- "did a package-affecting change ship with a monotonic
-version bump?" -- while this script answers "do all five release surfaces agree
+version bump?" -- while this script answers "do all release surfaces agree
 on the version right now?".
 
 Release surfaces checked
@@ -19,6 +19,7 @@ Release surfaces checked
                            the string (it sat at ``(2, 2, 21)`` while every
                            string surface said ``2.2.22``).
 ``CITATION.cff``           top-level and ``preferred-citation`` version fields.
+``SKILL.md``               ``metadata.version`` in the agent-skill front matter.
 ``CHANGELOG.md``           must carry a ``## [vX.Y.Z]`` heading for that version.
 =========================  =========================================================
 
@@ -120,6 +121,18 @@ def _codemeta_version() -> str:
     return version
 
 
+def _skill_version() -> str:
+    path = ROOT / "SKILL.md"
+    if not path.exists():
+        raise VersionDriftError("SKILL.md is missing; the agent skill cannot be versioned")
+    matches = re.findall(r'^  version: "([^"]+)"', path.read_text(encoding="utf-8"), re.MULTILINE)
+    if len(matches) != 1:
+        raise VersionDriftError(
+            "SKILL.md must contain exactly one indented metadata `version:` field"
+        )
+    return matches[0]
+
+
 def _python_version() -> str:
     match = PY_VERSION.search(
         (ROOT / "src" / "cds" / "_version.py").read_text(encoding="utf-8-sig")
@@ -186,6 +199,7 @@ def collected_versions() -> dict[str, str]:
         ),
         "CITATION.cff top-level version": citation,
         "CITATION.cff preferred-citation version": preferred,
+        "SKILL.md metadata.version": _skill_version(),
     }
 
 

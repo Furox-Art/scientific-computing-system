@@ -607,6 +607,7 @@ test('a missing credential exits before any publish step can run', () => {
   // The preflight must cover both modes, and must exit 1 on each failure.
   // Bound the block by the *step* rather than by the next publish step, so the
   // auth-entry gate that follows is not folded in and counted here.
+  const publishIndexes = publishBlocks.map((block) => workflow.indexOf(block));
   const authGateIndex = workflow.indexOf(
     'Assert the npm registry auth entry is configured',
   );
@@ -851,13 +852,14 @@ test('the redundant ./ bin prefix is intentional and must not be "fixed"', () =>
  * Resolve a Python 3 interpreter for the registry-verification script.
  *
  * `python3` is not a command on Windows, so the plain name is tried first and
- * the launcher-specific names second. Returns null when none exist; the tests
- * that need it skip rather than fail on a machine without Python, matching how
- * the rest of this suite treats optional interpreters.
+ * the launcher-specific names second (mirroring `index.js`). Returns null
+ * when none exist; `runVerify` asserts a usable interpreter because its
+ * tests cannot fall back to anything else.
  */
 function pythonInterpreter() {
-  for (const candidate of ['python3', 'python']) {
-    const probe = spawnSync(candidate, ['--version'], { encoding: 'utf8' });
+  const candidates = process.platform === 'win32' ? ['python', 'python3', 'py'] : ['python3', 'python'];
+  for (const candidate of candidates) {
+    const probe = spawnSync(candidate, ['--version'], { encoding: 'utf8', timeout: 30000 });
     if (!probe.error && probe.status === 0) {
       return candidate;
     }

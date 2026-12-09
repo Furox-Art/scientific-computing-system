@@ -11,6 +11,7 @@ from __future__ import annotations
 import math
 import random
 
+from cds.core._numeric import finite_number
 from cds.math_utils.special import betai, gammln, gammp
 
 _BISECT_ITERS = 200
@@ -62,6 +63,8 @@ def chi2_ppf(p: float, df: float) -> float:
     Raises:
         ValueError: if ``p`` outside ``(0, 1)`` or ``df <= 0``.
     """
+    p = finite_number(p, "p")
+    df = finite_number(df, "df")
     if not 0 < p < 1:
         raise ValueError("p must be in (0, 1)")
     if df <= 0:
@@ -124,6 +127,8 @@ def t_ppf(p: float, df: float) -> float:
     Raises:
         ValueError: if ``p`` outside ``(0, 1)`` or ``df <= 0``.
     """
+    p = finite_number(p, "p")
+    df = finite_number(df, "df")
     if not 0 < p < 1:
         raise ValueError("p must be in (0, 1)")
     if df <= 0:

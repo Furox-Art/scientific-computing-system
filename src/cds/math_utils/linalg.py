@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import math
 
-from cds.core._numeric import NEAR_ZERO, NEWTON_TOLERANCE
+from cds.core._numeric import NEAR_ZERO, NEWTON_TOLERANCE, finite_number, finite_numbers
 
 Matrix = list[list[float]]
 Vector = list[float]
@@ -446,11 +446,11 @@ def gram_schmidt(vectors: list[Vector]) -> list[Vector]:
     """
     ortho: list[Vector] = []
     for v in vectors:
-        u = v[:]
+        u = finite_numbers(v, "vector")
         for q in ortho:
             proj = sum(u[i] * q[i] for i in range(len(u)))
             u = [u[i] - proj * q[i] for i in range(len(u))]
-        norm = math.sqrt(sum(x * x for x in u))
+        norm = math.hypot(*u)
         if norm < NEAR_ZERO:
             continue
         ortho.append([x / norm for x in u])
@@ -476,29 +476,33 @@ def qr_decomposition(m: Matrix) -> tuple[Matrix, Matrix]:
         (Q, R) with Q orthogonal and R upper triangular
     """
     n = len(m)
-    R = [row[:] for row in m]
+    R = [finite_numbers(row, "matrix") for row in m]
     Q = identity(n)
 
     for k in range(n - 1):
         # column vector x = R[k:, k]
         x = [R[i][k] for i in range(k, n)]
-        norm_x = math.sqrt(sum(xi * xi for xi in x))
+        norm_x = math.hypot(*x)
         if norm_x < NEAR_ZERO:
             continue
-        # Householder vector v
-        alpha = -norm_x if x[0] >= 0 else norm_x
-        v = x[:]
+        # Scale the column first so Householder vector construction cannot
+        # overflow (x - alpha would overflow for entries near 1e308).
+        scaled_x = [xi / norm_x for xi in x]
+        alpha = -1.0 if scaled_x[0] >= 0 else 1.0
+        v = scaled_x[:]
         v[0] -= alpha
-        norm_v = math.sqrt(sum(vi * vi for vi in v))
+        norm_v = math.hypot(*v)
         if norm_v < NEAR_ZERO:  # pragma: no cover - unreachable: norm_x>0 implies norm_v>0
             continue
         v = [vi / norm_v for vi in v]
 
-        # apply H = I - 2 v v^T to R (rows k..n-1)
+        # apply H = I - 2 v v^T to R (rows k..n-1); subtract the rank-one term
+        # in two steps so 2 * dot cannot overflow when dot is near 1e308.
         for j in range(n):
             dot_vr = sum(v[i] * R[k + i][j] for i in range(n - k))
             for i in range(n - k):
-                R[k + i][j] -= 2.0 * v[i] * dot_vr
+                R[k + i][j] -= v[i] * dot_vr
+                R[k + i][j] -= v[i] * dot_vr
 
         # accumulate Q = Q H (columns k..n-1)
         for i in range(n):
@@ -516,23 +520,28 @@ def vector_norm(v: Vector, p: float = 2.0) -> float:
     """
     if not v:
         raise ValueError("vector must be non-empty")
+    values = finite_numbers(v, "vector")
     if p == math.inf:
-        return max(abs(x) for x in v)
+        return max(abs(x) for x in values)
+    p = finite_number(p, "p")
     if p <= 0:
         raise ValueError("p must be positive (or math.inf)")
-    if p == 1:
-        return sum(abs(x) for x in v)
     if p == 2:
-        return math.sqrt(sum(x * x for x in v))
-    total = sum(abs(x) ** p for x in v)
-    return float(total ** (1.0 / p))
+        return math.hypot(*values)
+    scale = max(abs(x) for x in values)
+    if scale == 0.0:
+        return 0.0
+    total = scale * (sum((abs(x) / scale) ** p for x in values) ** (1.0 / p))
+    if not math.isfinite(total):
+        raise OverflowError("vector norm overflow: result is not finite")
+    return float(total)
 
 
 def frobenius_norm(m: Matrix) -> float:
     """Frobenius norm ``√(Σ_ij a_ij²)``."""
     if not m or not m[0]:
         raise ValueError("matrix must be non-empty")
-    return math.sqrt(sum(x * x for row in m for x in row))
+    return math.hypot(*[value for row in m for value in finite_numbers(row, "matrix")])
 
 
 def matrix_trace(m: Matrix) -> float:

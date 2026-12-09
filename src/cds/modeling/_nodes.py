@@ -16,7 +16,9 @@ acyclic dependency on the base.
 from __future__ import annotations
 
 import math
+from collections.abc import Callable
 
+from cds.core._numeric import finite_number
 from cds.modeling._base import Expression
 
 # ---------------------------------------------------------------------- #
@@ -30,8 +32,8 @@ class Constant(Expression):
     __slots__ = ("value",)
 
     def __init__(self, value: float) -> None:
-        """Store the literal value, coerced to ``float``."""
-        self.value = float(value)
+        """Store the literal value after finite-number validation."""
+        self.value = finite_number(value, "value")
 
     def evaluate(self, env: dict[str, float]) -> float:
         """Return the constant's value (independent of ``env``)."""
@@ -77,10 +79,10 @@ class Variable(Expression):
         self.name = name
 
     def evaluate(self, env: dict[str, float]) -> float:
-        """Look up this variable's value in ``env`` (raises if unbound)."""
+        """Look up this variable's finite numeric value in ``env`` (raises if unbound)."""
         if self.name not in env:
             raise ValueError(f"no value bound for variable {self.name!r}")
-        return env[self.name]
+        return finite_number(env[self.name], f"value for variable {self.name!r}")
 
     def diff(self, var: str) -> Expression:
         """Derivative is ``1`` w.r.t. itself, ``0`` otherwise."""
@@ -122,7 +124,7 @@ class _Binary(Expression):
         self.right = right
 
     def variables(self) -> set[str]:
-        return self.left.variables() | self.right.variables()
+        return _collect_variables(self)
 
 
 class Add(_Binary):
@@ -130,7 +132,7 @@ class Add(_Binary):
 
     def evaluate(self, env: dict[str, float]) -> float:
         """Return the numeric sum of both operands under ``env``."""
-        return self.left.evaluate(env) + self.right.evaluate(env)
+        return _evaluate_tree(self, env)
 
     def diff(self, var: str) -> Expression:
         """Sum rule: ``d/dx (u + v) = u' + v'``."""
@@ -162,7 +164,7 @@ class Sub(_Binary):
 
     def evaluate(self, env: dict[str, float]) -> float:
         """Return the numeric difference of both operands under ``env``."""
-        return self.left.evaluate(env) - self.right.evaluate(env)
+        return _evaluate_tree(self, env)
 
     def diff(self, var: str) -> Expression:
         """Difference rule: ``d/dx (u - v) = u' - v'``."""
@@ -196,7 +198,7 @@ class Mul(_Binary):
 
     def evaluate(self, env: dict[str, float]) -> float:
         """Return the numeric product of both operands under ``env``."""
-        return self.left.evaluate(env) * self.right.evaluate(env)
+        return _evaluate_tree(self, env)
 
     def diff(self, var: str) -> Expression:
         """Product rule: ``d/dx (u * v) = u'*v + u*v'``."""
@@ -239,7 +241,7 @@ class Div(_Binary):
 
     def evaluate(self, env: dict[str, float]) -> float:
         """Return the numeric quotient of both operands under ``env``."""
-        return self.left.evaluate(env) / self.right.evaluate(env)
+        return _evaluate_tree(self, env)
 
     def diff(self, var: str) -> Expression:
         """Quotient rule: ``d/dx (u / v) = (u'*v - u*v') / v^2``."""
@@ -291,7 +293,7 @@ class Pow(_Binary):
 
     def evaluate(self, env: dict[str, float]) -> float:
         """Return the numeric ``left ** right`` under ``env`` (as ``float``)."""
-        return float(self.left.evaluate(env) ** self.right.evaluate(env))
+        return _evaluate_tree(self, env)
 
     def diff(self, var: str) -> Expression:
         """Differentiate ``u ** v``, dispatching on which side depends on ``var``.
@@ -373,7 +375,7 @@ class _Unary(Expression):
         self.operand = operand
 
     def variables(self) -> set[str]:
-        return self.operand.variables()
+        return _collect_variables(self)
 
 
 class Sin(_Unary):
@@ -381,7 +383,7 @@ class Sin(_Unary):
 
     def evaluate(self, env: dict[str, float]) -> float:
         """Return ``math.sin(operand)`` evaluated under ``env``."""
-        return math.sin(self.operand.evaluate(env))
+        return _evaluate_tree(self, env)
 
     def diff(self, var: str) -> Expression:
         """Chain rule: ``d/dx sin(u) = cos(u) * u'``."""
@@ -409,7 +411,7 @@ class Cos(_Unary):
 
     def evaluate(self, env: dict[str, float]) -> float:
         """Return ``math.cos(operand)`` evaluated under ``env``."""
-        return math.cos(self.operand.evaluate(env))
+        return _evaluate_tree(self, env)
 
     def diff(self, var: str) -> Expression:
         """Chain rule: ``d/dx cos(u) = -sin(u) * u'``."""
@@ -437,7 +439,7 @@ class Exp(_Unary):
 
     def evaluate(self, env: dict[str, float]) -> float:
         """Return ``math.exp(operand)`` evaluated under ``env``."""
-        return math.exp(self.operand.evaluate(env))
+        return _evaluate_tree(self, env)
 
     def diff(self, var: str) -> Expression:
         """Chain rule: ``d/dx exp(u) = exp(u) * u'``."""
@@ -465,7 +467,7 @@ class Log(_Unary):
 
     def evaluate(self, env: dict[str, float]) -> float:
         """Return ``math.log(operand)`` evaluated under ``env``."""
-        return math.log(self.operand.evaluate(env))
+        return _evaluate_tree(self, env)
 
     def diff(self, var: str) -> Expression:
         """Chain rule: ``d/dx ln(u) = u' / u``."""
@@ -497,7 +499,7 @@ class Sqrt(_Unary):
 
     def evaluate(self, env: dict[str, float]) -> float:
         """Return ``math.sqrt(operand)`` evaluated under ``env``."""
-        return math.sqrt(self.operand.evaluate(env))
+        return _evaluate_tree(self, env)
 
     def diff(self, var: str) -> Expression:
         """Chain rule: ``d/dx sqrt(u) = u' / (2 * sqrt(u))``."""
@@ -524,3 +526,66 @@ class Sqrt(_Unary):
     def to_latex(self) -> str:
         """Render in LaTeX as ``\\sqrt{operand}``."""
         return f"\\sqrt{{{self.operand.to_latex()}}}"
+
+
+def _collect_variables(root: Expression) -> set[str]:
+    """Collect variable names iteratively (deep trees cannot overflow the stack)."""
+    found: set[str] = set()
+    stack: list[Expression] = [root]
+    while stack:
+        node = stack.pop()
+        if isinstance(node, Variable):
+            found.add(node.name)
+        elif isinstance(node, _Binary):
+            stack.append(node.left)
+            stack.append(node.right)
+        elif isinstance(node, _Unary):
+            stack.append(node.operand)
+    return found
+
+
+_BINARY_OPS: dict[type[_Binary], Callable[[float, float], float]] = {
+    Add: lambda left, right: left + right,
+    Sub: lambda left, right: left - right,
+    Mul: lambda left, right: left * right,
+    Div: lambda left, right: left / right,
+    Pow: lambda left, right: float(left**right),
+}
+
+_UNARY_OPS: dict[type[_Unary], Callable[[float], float]] = {
+    Sin: math.sin,
+    Cos: math.cos,
+    Exp: math.exp,
+    Log: math.log,
+    Sqrt: math.sqrt,
+}
+
+
+def _evaluate_tree(root: Expression, env: dict[str, float]) -> float:
+    """Evaluate an expression tree iteratively via explicit-stack post-order."""
+    values: dict[int, float] = {}
+    stack: list[tuple[Expression, bool]] = [(root, False)]
+    while stack:
+        node, expanded = stack.pop()
+        if isinstance(node, Constant):
+            values[id(node)] = node.value
+            continue
+        if isinstance(node, Variable):
+            values[id(node)] = node.evaluate(env)
+            continue
+        if not expanded:
+            stack.append((node, True))
+            if isinstance(node, _Binary):
+                stack.append((node.left, False))
+                stack.append((node.right, False))
+            else:
+                assert isinstance(node, _Unary)
+                stack.append((node.operand, False))
+            continue
+        if isinstance(node, _Binary):
+            operation = _BINARY_OPS[type(node)]
+            values[id(node)] = operation(values[id(node.left)], values[id(node.right)])
+        else:
+            assert isinstance(node, _Unary)
+            values[id(node)] = _UNARY_OPS[type(node)](values[id(node.operand)])
+    return values[id(root)]

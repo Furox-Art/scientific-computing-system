@@ -8,6 +8,7 @@ from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import dataclass
 from typing import Any, Protocol, TypeVar, cast
 
+from cds.core._numeric import integer_at_least
 from cds.data_io.streaming import open_hdf5, open_netcdf
 
 
@@ -61,11 +62,12 @@ def _array_shape(array: object) -> tuple[int, ...]:
     raw = getattr(array, "shape", None)
     if raw is None:
         raise TypeError("scientific array must expose a shape")
-    shape = tuple(int(value) for value in raw)
+    try:
+        shape = tuple(integer_at_least(value, "shape dimension", 0) for value in raw)
+    except ValueError as exc:
+        raise ValueError("scientific array dimensions must be non-negative") from exc
     if not shape:
         raise ValueError("scientific array must have at least one dimension")
-    if any(value < 0 for value in shape):
-        raise ValueError("scientific array dimensions must be non-negative")
     return shape
 
 
@@ -74,7 +76,7 @@ def _itemsize(array: object) -> int | None:
     raw = getattr(dtype, "itemsize", None)
     if raw is None:
         return None
-    value = int(raw)
+    value = integer_at_least(raw, "itemsize", 0)
     return value if value > 0 else None
 
 

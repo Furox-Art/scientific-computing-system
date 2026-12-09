@@ -18,6 +18,52 @@ Notes
 from __future__ import annotations
 
 import math
+import numbers
+from collections.abc import Iterable
+
+
+def finite_number(value: object, name: str) -> float:
+    """Return ``value`` as a finite ``float`` or raise.
+
+    Booleans and non-numeric types raise :class:`TypeError`; NaN, infinities
+    and integers too large to represent as a float raise :class:`ValueError`.
+    ``numbers.Real`` is accepted so NumPy scalars validate like Python ones.
+    """
+    if isinstance(value, bool) or not isinstance(value, numbers.Real):
+        raise TypeError(f"{name} must be a real number, got {type(value).__name__}")
+    try:
+        result = float(value)
+    except OverflowError:
+        raise ValueError(f"{name} must be finite") from None
+    if not math.isfinite(result):
+        raise ValueError(f"{name} must be finite")
+    return result
+
+
+def finite_numbers(values: Iterable[object], name: str) -> list[float]:
+    """Validate every element of ``values`` with :func:`finite_number`."""
+    return [finite_number(value, name) for value in values]
+
+
+def require_integer(value: object, name: str) -> int:
+    """Return ``value`` as an ``int`` (NumPy integers accepted) or raise TypeError."""
+    if isinstance(value, bool) or not isinstance(value, numbers.Integral):
+        raise TypeError(f"{name} must be an integer, got {type(value).__name__}")
+    return int(value)
+
+
+def integer_at_least(value: object, name: str, minimum: int) -> int:
+    """Return ``value`` as an ``int`` >= ``minimum`` or raise.
+
+    Booleans and non-integer types raise :class:`TypeError` (NumPy integers
+    are accepted via ``numbers.Integral``); values below ``minimum`` raise
+    :class:`ValueError`.
+    """
+    result = require_integer(value, name)
+    if result < minimum:
+        raise ValueError(f"{name} must be >= {minimum}")
+    return result
+
 
 # Machine epsilon of the running interpreter (~2.220446e-16 on CPython/IEEE-754).
 # Use this instead of the legacy hardcoded ``1e-15`` singularity guards.

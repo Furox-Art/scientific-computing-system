@@ -108,7 +108,7 @@ class TestConcept:
             Concept.from_dict({"name": "x", "description": None, "tags": [], "metadata": {"k": 1}})
 
     def test_from_dict_missing_key_raises(self) -> None:
-        with pytest.raises(KeyError):
+        with pytest.raises(ValueError):
             Concept.from_dict({"description": None, "tags": [], "metadata": {}})
 
 
@@ -167,7 +167,7 @@ class TestRelation:
             Relation.from_dict({"source": "a", "target": "b", "kind": "is-a", "weight": True})
 
     def test_from_dict_missing_key_raises(self) -> None:
-        with pytest.raises(KeyError):
+        with pytest.raises(ValueError):
             Relation.from_dict({"source": "a", "target": "b", "kind": "is-a"})
 
 
@@ -710,7 +710,7 @@ class TestNote:
             )
 
     def test_from_dict_missing_key_raises(self) -> None:
-        with pytest.raises(KeyError):
+        with pytest.raises(ValueError):
             Note.from_dict(
                 {"title": "t", "body": "b", "tags": [], "linked_concepts": [], "created": None}
             )

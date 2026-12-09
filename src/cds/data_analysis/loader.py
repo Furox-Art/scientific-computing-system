@@ -6,6 +6,8 @@ import csv
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from cds.core._numeric import finite_number
+
 
 @dataclass
 class DataTable:
@@ -30,8 +32,8 @@ class DataTable:
         return [row[idx] for row in self.rows]
 
     def column_as_float(self, name: str) -> list[float]:
-        """Return a column as floats; raises ValueError if a cell is non-numeric."""
-        return [float(v) for v in self.column(name)]
+        """Return a column as floats; raises ValueError if a cell is non-numeric or non-finite."""
+        return [finite_number(float(v), "column value") for v in self.column(name)]
 
     def head(self, n: int = 5) -> list[list[str]]:
         """Return the first `n` rows (default 5) for quick inspection."""
@@ -70,6 +72,14 @@ def load_csv(path: str | Path) -> DataTable:
         raise FileNotFoundError(f"no such file: {p}")
     with open(p, newline="") as f:
         reader = csv.reader(f)
-        headers = next(reader)
+        try:
+            headers = next(reader)
+        except StopIteration:
+            raise ValueError(f"CSV file is empty (no header row): {p}") from None
         rows = list(reader)
+    for line_number, row in enumerate(rows, start=2):
+        if len(row) != len(headers):
+            raise ValueError(
+                f"ragged CSV row {line_number}: has {len(row)} fields, expected {len(headers)}"
+            )
     return DataTable(headers=headers, rows=rows)

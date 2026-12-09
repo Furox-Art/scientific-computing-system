@@ -23,6 +23,8 @@ from cds.core._numeric import (
     RK45_STEP_GROW,
     RK45_STEP_SAFETY,
     RK45_STEP_SHRINK,
+    finite_number,
+    finite_numbers,
 )
 
 
@@ -77,6 +79,19 @@ def _integration_direction(t0: float, t_end: float, dt: float) -> float:
     return math.copysign(1.0, t_end - t0)
 
 
+def _finite_derivative(value: float) -> float:
+    try:
+        return finite_number(value, "derivative")
+    except (TypeError, ValueError) as exc:
+        raise RuntimeError(f"non-finite derivative: {exc}") from exc
+
+
+def _validate_tolerances(atol: float, rtol: float) -> None:
+    for tolerance_name, tolerance_value in (("atol", atol), ("rtol", rtol)):
+        if finite_number(tolerance_value, tolerance_name) < 0:
+            raise ValueError(f"{tolerance_name} must be non-negative")
+
+
 def _advance_time(t: float, step: float) -> float:
     next_time = t + step
     if next_time == t or not math.isfinite(next_time):
@@ -109,6 +124,7 @@ def euler_method(
     # ``while t < t_end`` guard immediately False and the solver silently
     # returned the initial value instead of integrating backward.
     direction = _integration_direction(t0, t_end, dt)
+    y0 = finite_number(y0, "y0")
     t_vals = [t0]
     y_vals = [y0]
     t, y = t0, y0
@@ -117,7 +133,7 @@ def euler_method(
     while (t_end - t) * direction > LOOP_EPSILON:
         h = direction * min(dt, abs(t_end - t))
         t_next = _advance_time(t, h)
-        y = y + h * f(t, y)
+        y = y + h * _finite_derivative(f(t, y))
         t = t_next
         t_vals.append(t)
         y_vals.append(y)
@@ -156,6 +172,7 @@ def rk4(
     # ``t_end - t0`` rather than reading ``dt``'s sign: it keeps ``dt`` an
     # unambiguous magnitude and makes backward integration actually progress.
     direction = _integration_direction(t0, t_end, dt)
+    y0 = finite_number(y0, "y0")
     t_vals = [t0]
     y_vals = [y0]
     t, y = t0, y0
@@ -164,10 +181,10 @@ def rk4(
     while (t_end - t) * direction > LOOP_EPSILON:
         h = direction * min(dt, abs(t_end - t))
         t_next = _advance_time(t, h)
-        k1 = f(t, y)
-        k2 = f(t + h / 2, y + h * k1 / 2)
-        k3 = f(t + h / 2, y + h * k2 / 2)
-        k4 = f(t_next, y + h * k3)
+        k1 = _finite_derivative(f(t, y))
+        k2 = _finite_derivative(f(t + h / 2, y + h * k1 / 2))
+        k3 = _finite_derivative(f(t + h / 2, y + h * k2 / 2))
+        k4 = _finite_derivative(f(t_next, y + h * k3))
         y = y + (h / 6) * (k1 + 2 * k2 + 2 * k3 + k4)
         t = t_next
         t_vals.append(t)
@@ -196,6 +213,7 @@ def midpoint_method(
         dt: time step (always positive; direction follows the sign of ``t_end - t0``)
     """
     direction = _integration_direction(t0, t_end, dt)
+    y0 = finite_number(y0, "y0")
     t_vals = [t0]
     y_vals = [y0]
     t, y = t0, y0
@@ -204,8 +222,8 @@ def midpoint_method(
     while (t_end - t) * direction > LOOP_EPSILON:
         h = direction * min(dt, abs(t_end - t))
         t_next = _advance_time(t, h)
-        k1 = f(t, y)
-        k2 = f(t + h / 2, y + h * k1 / 2)
+        k1 = _finite_derivative(f(t, y))
+        k2 = _finite_derivative(f(t + h / 2, y + h * k1 / 2))
         y = y + h * k2
         t = t_next
         t_vals.append(t)
@@ -252,7 +270,9 @@ def rk45(
     # ``direction * h_mag`` so the min/max shrink/grow logic below keeps its
     # forward semantics regardless of integration direction.
     direction = _integration_direction(t0, t_end, dt)
-    t, y = t0, y0
+    y = finite_number(y0, "y0")
+    _validate_tolerances(atol, rtol)
+    t = t0
     t_vals = [t]
     y_vals = [y]
     h_mag = dt
@@ -276,10 +296,10 @@ def rk45(
 
         t_next = _advance_time(t, h)
         k = [0.0] * 7
-        k[0] = f(t, y)
+        k[0] = _finite_derivative(f(t, y))
         for i in range(1, 7):
             y_next = y + h * sum(b[i][j] * k[j] for j in range(i))
-            k[i] = f(t + a[i] * h, y_next)
+            k[i] = _finite_derivative(f(t + a[i] * h, y_next))
 
         # Estimate 5th and 4th order solutions
         y5 = y + h * sum(c5[i] * k[i] for i in range(7))
@@ -287,6 +307,8 @@ def rk45(
 
         # Local error estimate
         error = abs(y5 - y4)
+        if math.isnan(error):
+            raise RuntimeError("RK45 error estimate is NaN (non-finite step)")
         tolerance = atol + rtol * abs(y)
 
         if error <= tolerance:
@@ -355,10 +377,12 @@ def rk45_system(
     n = len(y0)
     if n == 0:
         raise ValueError("y0 must contain at least one component")
+    y = finite_numbers(y0, "y0")
+    _validate_tolerances(atol, rtol)
 
     # Direction handling mirrors rk45: h_mag is an always-positive magnitude.
     direction = _integration_direction(t0, t_end, dt)
-    t, y = t0, list(y0)
+    t = t0
     t_vals = [t]
     y_vals = [list(y)]
     h_mag = dt
@@ -401,6 +425,8 @@ def rk45_system(
             # OverflowError out of the solver.
             err_sq += ratio * ratio
         error = math.sqrt(err_sq / n)
+        if math.isnan(error):
+            raise RuntimeError("RK45 system error estimate is NaN (non-finite step)")
 
         if error <= 1.0:
             t = t_next
@@ -431,7 +457,7 @@ def _checked_derivative(
         raise ValueError(
             f"ODE right-hand side returned {len(dy)} derivative(s) for a state of length {n}"
         )
-    return dy
+    return finite_numbers(dy, "non-finite derivative")
 
 
 def solve_system(

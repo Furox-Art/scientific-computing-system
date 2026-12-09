@@ -4,7 +4,11 @@ from __future__ import annotations
 
 import math
 
-from cds.core._numeric import NEAR_ZERO
+from cds.core._numeric import NEAR_ZERO, finite_number, finite_numbers, integer_at_least
+
+# Above this magnitude the plain sum can overflow even though the mean itself
+# is representable; scaled summation keeps huge finite inputs finite.
+_SCALE_THRESHOLD = 1e150
 
 
 def mean(data: list[float]) -> float:
@@ -21,7 +25,11 @@ def mean(data: list[float]) -> float:
     """
     if not data:
         raise ValueError("mean requires at least one data point")
-    return sum(data) / len(data)
+    values = finite_numbers(data, "data")
+    scale = max(abs(value) for value in values)
+    if scale > _SCALE_THRESHOLD:
+        return scale * (math.fsum(value / scale for value in values) / len(values))
+    return sum(values) / len(values)
 
 
 def median(data: list[float]) -> float:
@@ -35,11 +43,14 @@ def median(data: list[float]) -> float:
     """
     if not data:
         return 0.0
-    sorted_data = sorted(data)
+    sorted_data = finite_numbers(sorted(data), "data")
     n = len(sorted_data)
     mid = n // 2
     if n % 2 == 0:
-        return (sorted_data[mid - 1] + sorted_data[mid]) / 2
+        low, high = sorted_data[mid - 1], sorted_data[mid]
+        if abs(low) > _SCALE_THRESHOLD or abs(high) > _SCALE_THRESHOLD:
+            return low / 2 + high / 2
+        return (low + high) / 2
     return float(sorted_data[mid])
 
 
@@ -56,10 +67,26 @@ def variance(data: list[float], ddof: int = 1) -> float:
     Raises:
         ValueError: if data size is <= ddof.
     """
-    if len(data) <= ddof:
+    ddof = integer_at_least(ddof, "ddof", 0)
+    values = finite_numbers(data, "data")
+    if len(values) <= ddof:
         raise ValueError(f"variance requires more than {ddof} data points")
-    m = mean(data)
-    return sum((x - m) ** 2 for x in data) / (len(data) - ddof)
+    center = mean(values)
+    deviations = [value - center for value in values]
+    scale = max(abs(deviation) for deviation in deviations)
+    if scale > _SCALE_THRESHOLD:
+        scaled_variance = (
+            scale
+            * scale
+            * (
+                math.fsum((deviation / scale) ** 2 for deviation in deviations)
+                / (len(values) - ddof)
+            )
+        )
+        if not math.isfinite(scaled_variance):
+            raise OverflowError("variance overflow: result is not finite")
+        return scaled_variance
+    return sum(deviation**2 for deviation in deviations) / (len(values) - ddof)
 
 
 def stdev(data: list[float], ddof: int = 1) -> float:
@@ -143,9 +170,10 @@ def percentile(data: list[float], p: float) -> float:
     """
     if not data:
         raise ValueError("percentile requires at least one data point")
+    p = finite_number(p, "p")
     if not (0.0 <= p <= 100.0):
         raise ValueError("p must be in [0, 100]")
-    xs = sorted(float(v) for v in data)
+    xs = sorted(finite_numbers(data, "data"))
     if len(xs) == 1:
         return xs[0]
     pos = (len(xs) - 1) * (p / 100.0)

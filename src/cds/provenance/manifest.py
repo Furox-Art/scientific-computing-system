@@ -19,6 +19,15 @@ from uuid import uuid4
 from cds._paths import resolve_target
 
 
+def _unique_pairs(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    result: dict[str, object] = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"duplicate JSON key: {key!r}")
+        result[key] = value
+    return result
+
+
 @dataclass(frozen=True)
 class DecisionRecord:
     """One scientifically meaningful method/data decision."""
@@ -64,7 +73,10 @@ def _canonicalize(value: object) -> object:
     if is_dataclass(value) and not isinstance(value, type):
         return _canonicalize(asdict(value))
     if isinstance(value, dict):
-        return {str(key): _canonicalize(item) for key, item in value.items()}
+        return {
+            (key if isinstance(key, str) else f"{type(key).__name__}:{key!r}"): _canonicalize(item)
+            for key, item in value.items()
+        }
     if isinstance(value, (list, tuple)):
         return [_canonicalize(item) for item in value]
     if value is None or isinstance(value, (str, int, float, bool)):
@@ -246,7 +258,7 @@ class RunManifest:
     @classmethod
     def from_json(cls, payload: str) -> RunManifest:
         """Restore and revalidate a manifest from ``to_json`` output."""
-        raw = json.loads(payload)
+        raw = json.loads(payload, object_pairs_hook=_unique_pairs)
         if not isinstance(raw, dict):
             raise ValueError("manifest JSON must be an object")
         obj = cast(dict[str, object], raw)

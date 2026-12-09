@@ -43,9 +43,26 @@ from __future__ import annotations
 import json
 import re
 from collections import Counter
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Final
+
+
+def _require_keys(data: dict[str, object], keys: Iterable[str], what: str) -> None:
+    missing = [key for key in keys if key not in data]
+    if missing:
+        raise ValueError(f"Invalid {what} (missing keys: {missing})")
+
+
+def _unique_pairs(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    result: dict[str, object] = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"duplicate JSON key: {key!r}")
+        result[key] = value
+    return result
+
 
 # Reserved tokens. ``<unk>`` is mandatory (always id 0); the others are
 # kept for forward-compatibility with the attention block but are not
@@ -150,12 +167,13 @@ class BPEMerge:
             ValueError: if ``data`` is missing keys, has the wrong types,
                 or the ``pair`` does not contain exactly two strings.
         """
-        pair_raw = data["pair"]
+        pair_raw = data.get("pair")
         if not isinstance(pair_raw, list) or len(pair_raw) != 2:
             raise ValueError(f"Invalid pair in BPE merge: {pair_raw!r}")
         a_raw, b_raw = pair_raw[0], pair_raw[1]
         if not isinstance(a_raw, str) or not isinstance(b_raw, str):
             raise ValueError(f"Invalid pair components: {pair_raw!r}")
+        _require_keys(data, ("rank", "new_token"), "BPE merge")
         rank_raw = data["rank"]
         if not isinstance(rank_raw, int) or isinstance(rank_raw, bool):
             raise ValueError(f"Invalid rank: {rank_raw!r}")
@@ -340,7 +358,12 @@ class BPETokenizer:
     @classmethod
     def load(cls, path: str | Path) -> BPETokenizer:
         """Load a tokenizer previously saved with :meth:`save`."""
-        data = json.loads(Path(path).read_text(encoding="utf-8"))
+        data = json.loads(Path(path).read_text(encoding="utf-8"), object_pairs_hook=_unique_pairs)
+        if not isinstance(data, dict):
+            raise ValueError(f"Invalid tokenizer file (expected object): {data!r}")
+        vocab_raw = data.get("vocab")
+        if not isinstance(vocab_raw, dict):
+            raise ValueError(f"Invalid vocab field in tokenizer file: {vocab_raw!r}")
         merges_raw = data.get("merges", [])
         if not isinstance(merges_raw, list):
             raise ValueError("Invalid merges field in tokenizer file")
@@ -350,7 +373,7 @@ class BPETokenizer:
                 raise ValueError(f"Invalid merge entry: {raw_merge!r}")
             merges.append(BPEMerge.from_dict(raw_merge))
         return cls(
-            vocab=dict(data["vocab"]),
+            vocab=dict(vocab_raw),
             merges=merges,
             eow=str(data.get("eow", _END_OF_WORD)),
         )

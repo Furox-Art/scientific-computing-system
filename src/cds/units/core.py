@@ -5,6 +5,8 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
+from cds.core._numeric import finite_number
+
 
 def _validate_integer_exponent(exponent: int) -> None:
     if isinstance(exponent, bool) or not isinstance(exponent, int):
@@ -89,7 +91,12 @@ class Unit:
     def __post_init__(self) -> None:
         if not self.symbol.strip():
             raise ValueError("unit symbol must not be empty")
-        if not math.isfinite(self.scale) or self.scale <= 0:
+        try:
+            checked_scale = finite_number(self.scale, "scale")
+        except ValueError as exc:
+            raise ValueError("unit scale must be finite and positive") from exc
+        object.__setattr__(self, "scale", checked_scale)
+        if checked_scale <= 0:
             raise ValueError("unit scale must be finite and positive")
 
     def __mul__(self, other: Unit) -> Unit:
@@ -123,8 +130,11 @@ class Quantity:
     unit: Unit
 
     def __post_init__(self) -> None:
-        if not math.isfinite(self.value):
-            raise ValueError("quantity value must be finite")
+        try:
+            checked_value = finite_number(self.value, "value")
+        except ValueError as exc:
+            raise ValueError("quantity value must be finite") from exc
+        object.__setattr__(self, "value", checked_value)
 
     @property
     def si_value(self) -> float:
@@ -150,7 +160,7 @@ class Quantity:
     def __mul__(self, other: Quantity | float) -> Quantity:
         if isinstance(other, Quantity):
             return Quantity(self.value * other.value, self.unit * other.unit)
-        return Quantity(self.value * float(other), self.unit)
+        return Quantity(self.value * finite_number(other, "other"), self.unit)
 
     def __rmul__(self, other: float) -> Quantity:
         return self * other
@@ -158,7 +168,7 @@ class Quantity:
     def __truediv__(self, other: Quantity | float) -> Quantity:
         if isinstance(other, Quantity):
             return Quantity(self.value / other.value, self.unit / other.unit)
-        return Quantity(self.value / float(other), self.unit)
+        return Quantity(self.value / finite_number(other, "other"), self.unit)
 
     def __pow__(self, exponent: int) -> Quantity:
         _validate_integer_exponent(exponent)

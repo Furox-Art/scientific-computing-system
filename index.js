@@ -43,7 +43,7 @@ const PYTHON_CANDIDATES = process.platform === 'win32'
 function resolvePython(extraArgs) {
   const args = extraArgs || ['--version'];
   for (const candidate of PYTHON_CANDIDATES) {
-    const probe = spawnSync(candidate, args, { stdio: 'ignore' });
+    const probe = spawnSync(candidate, args, { stdio: 'ignore', timeout: 30000 });
     if (!probe.error && probe.status === 0) {
       return candidate;
     }

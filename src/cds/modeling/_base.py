@@ -185,11 +185,11 @@ def _coerce(value: Expression | float | int) -> Expression:
 
     if isinstance(value, Expression):
         return value
-    if isinstance(value, (int, float)):
-        return Constant(float(value))
-    raise TypeError(
-        f"unsupported operand type {type(value).__name__!r}; expected Expression or number"
-    )
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise TypeError(
+            f"unsupported operand type {type(value).__name__!r}; expected Expression or number"
+        )
+    return Constant(float(value))
 
 
 def _subs(expr: Expression, values: dict[str, float]) -> Expression:

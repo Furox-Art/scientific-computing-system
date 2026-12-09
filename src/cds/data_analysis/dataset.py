@@ -24,6 +24,10 @@ class DataSet:
         """Store ``data`` and derive column names from the first row's keys."""
         self.data = data
         self._columns = list(data[0].keys()) if data else []
+        expected = set(self._columns)
+        for row in data:
+            if set(row) != expected:
+                raise ValueError("all rows must have the same columns")
 
     @property
     def columns(self) -> list[str]:
@@ -60,6 +64,10 @@ class DataSet:
 
     def tail(self, n: int = 5) -> DataSet:
         """Return the last n rows."""
+        if n == 0:
+            return DataSet([])
+        if n < 0:
+            raise ValueError("n must be non-negative")
         return DataSet(self.data[-n:])
 
     def select(self, *names: str) -> DataSet:

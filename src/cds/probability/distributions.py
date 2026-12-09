@@ -5,6 +5,8 @@ from __future__ import annotations
 import math
 import random
 
+from cds.core._numeric import finite_number, integer_at_least, require_integer
+
 # Smallest log-probability that still yields a non-zero double. Below it the
 # probability is a subnormal-then-zero float, and returning 0.0 is both
 # cheaper and more predictable than letting ``math.exp`` underflow silently.
@@ -89,6 +91,8 @@ def exponential_pdf(x: float, lam: float = 1.0) -> float:
     Raises:
         ValueError: if lam <= 0
     """
+    lam = finite_number(lam, "lambda")
+    x = finite_number(x, "x")
     if lam <= 0:
         raise ValueError("lambda must be positive")
     if x < 0:
@@ -122,6 +126,9 @@ def binomial_pmf(k: int, n: int, p: float) -> float:
     Raises:
         ValueError: if ``p`` is outside ``[0, 1]``.
     """
+    k = require_integer(k, "k")
+    n = require_integer(n, "n")
+    p = finite_number(p, "p")
     if not (0 <= p <= 1):
         raise ValueError("p must be in [0, 1]")
     if k < 0 or k > n:
@@ -161,6 +168,7 @@ def poisson_pmf(k: int, lam: float) -> float:
     Raises:
         ValueError: if ``lam < 0``.
     """
+    k = require_integer(k, "k")
     if lam < 0:
         raise ValueError("lambda must be non-negative")
     if k < 0:
@@ -178,6 +186,8 @@ def geometric_pmf(k: int, p: float) -> float:
 
     ``P(X=k) = (1-p)^{k-1} * p``.
     """
+    k = require_integer(k, "k")
+    p = finite_number(p, "p")
     if not (0 < p <= 1):
         raise ValueError("p must be in (0, 1]")
     if k < 1:
@@ -187,6 +197,9 @@ def geometric_pmf(k: int, p: float) -> float:
 
 def gaussian_cdf(x: float, mu: float = 0.0, sigma: float = 1.0) -> float:
     """Gaussian CDF via ``math.erf`` (accurate enough for teaching/numerics)."""
+    x = finite_number(x, "x")
+    mu = finite_number(mu, "mu")
+    sigma = finite_number(sigma, "sigma")
     if sigma <= 0:
         raise ValueError("sigma must be positive")
     z = (x - mu) / (sigma * math.sqrt(2.0))
@@ -195,6 +208,9 @@ def gaussian_cdf(x: float, mu: float = 0.0, sigma: float = 1.0) -> float:
 
 def uniform_cdf(x: float, a: float = 0.0, b: float = 1.0) -> float:
     """Uniform CDF on ``[a, b]``."""
+    x = finite_number(x, "x")
+    a = finite_number(a, "a")
+    b = finite_number(b, "b")
     if a >= b:
         raise ValueError("a must be less than b")
     if x < a:
@@ -206,6 +222,8 @@ def uniform_cdf(x: float, a: float = 0.0, b: float = 1.0) -> float:
 
 def exponential_cdf(x: float, lam: float = 1.0) -> float:
     """Exponential CDF: ``1 - exp(-λx)`` for ``x >= 0``."""
+    lam = finite_number(lam, "lambda")
+    x = finite_number(x, "x")
     if lam <= 0:
         raise ValueError("lambda must be positive")
     if x < 0:
@@ -227,10 +245,11 @@ def uniform_sample(
         n: number of samples
         seed: optional random seed
     """
+    a = finite_number(a, "a")
+    b = finite_number(b, "b")
+    n = integer_at_least(n, "n", 0)
     if a >= b:
         raise ValueError("a must be less than b")
-    if n < 0:
-        raise ValueError("n must be non-negative")
     rng = random.Random(seed)
     return [rng.uniform(a, b) for _ in range(n)]
 
@@ -242,10 +261,11 @@ def gaussian_sample(
     seed: int | None = None,
 ) -> list[float]:
     """Generate ``n`` i.i.d. Gaussian samples (Box–Muller)."""
+    sigma = finite_number(sigma, "sigma")
+    mu = finite_number(mu, "mu")
+    n = integer_at_least(n, "n", 0)
     if sigma <= 0:
         raise ValueError("sigma must be positive")
-    if n < 0:
-        raise ValueError("n must be non-negative")
     rng = random.Random(seed)
     out: list[float] = []
     while len(out) < n:
@@ -267,10 +287,10 @@ def exponential_sample(
     seed: int | None = None,
 ) -> list[float]:
     """Generate ``n`` exponential samples via inverse transform."""
+    lam = finite_number(lam, "lambda")
+    n = integer_at_least(n, "n", 0)
     if lam <= 0:
         raise ValueError("lambda must be positive")
-    if n < 0:
-        raise ValueError("n must be non-negative")
     rng = random.Random(seed)
     out: list[float] = []
     for _ in range(n):
@@ -285,13 +305,18 @@ def poisson_sample(
     seed: int | None = None,
 ) -> list[int]:
     """Generate ``n`` Poisson samples (Knuth algorithm)."""
+    lam = finite_number(lam, "lambda")
+    n = integer_at_least(n, "n", 0)
     if lam < 0:
         raise ValueError("lambda must be non-negative")
-    if n < 0:
-        raise ValueError("n must be non-negative")
     rng = random.Random(seed)
     if lam == 0.0:
         return [0] * n
+    if lam > 100.0:
+        # Knuth's algorithm needs exp(-lam), which underflows to 0.0 for large
+        # lambda and would truncate the count near 745 regardless of lam.
+        # The normal approximation is accurate in this regime.
+        return [max(0, round(rng.gauss(lam, math.sqrt(lam)))) for _ in range(n)]
     out: list[int] = []
     l_exp = math.exp(-lam)
     for _ in range(n):

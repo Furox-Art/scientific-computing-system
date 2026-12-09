@@ -7,10 +7,10 @@ back-door adjustment, provide the adjustment covariates themselves.
 
 from __future__ import annotations
 
-import math
 from collections.abc import Sequence
 from dataclasses import dataclass
 
+from cds.core._numeric import finite_number
 from cds.validation import CheckStatus, ValidationCheck, ValidationReport
 
 
@@ -67,10 +67,10 @@ def audit_causal_assumptions(assumptions: CausalAssumptions) -> ValidationReport
 
 
 def _finite_vector(values: Sequence[float], *, name: str) -> tuple[float, ...]:
-    result = tuple(float(value) for value in values)
-    if any(not math.isfinite(value) for value in result):
-        raise ValueError(f"{name} must contain only finite values")
-    return result
+    try:
+        return tuple(finite_number(value, name) for value in values)
+    except ValueError as exc:
+        raise ValueError(f"{name} must contain only finite values") from exc
 
 
 def _invert(matrix: Sequence[Sequence[float]], *, tolerance: float = 1e-12) -> list[list[float]]:

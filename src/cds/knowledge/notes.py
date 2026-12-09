@@ -18,8 +18,24 @@ how a citation works in a lab notebook.
 from __future__ import annotations
 
 import json
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
+
+
+def _require_keys(data: dict[str, object], keys: Iterable[str], what: str) -> None:
+    missing = [key for key in keys if key not in data]
+    if missing:
+        raise ValueError(f"Invalid {what} (missing keys: {missing})")
+
+
+def _unique_pairs(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    result: dict[str, object] = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"duplicate JSON key: {key!r}")
+        result[key] = value
+    return result
 
 
 @dataclass
@@ -62,6 +78,11 @@ class Note:
         Raises:
             ValueError: if ``data`` is missing keys or has the wrong types.
         """
+        _require_keys(
+            data,
+            ("id", "title", "body", "tags", "linked_concepts", "created"),
+            "note",
+        )
         note_id = data["id"]
         title = data["title"]
         body = data["body"]
@@ -197,6 +218,7 @@ class Notebook:
         Raises:
             ValueError: if ``data`` is missing keys or has the wrong types.
         """
+        _require_keys(data, ("name", "notes"), "notebook")
         name = data["name"]
         if not isinstance(name, str):
             raise ValueError(f"Invalid notebook name: {name!r}")
@@ -225,7 +247,7 @@ class Notebook:
         Raises:
             ValueError: if the file does not contain valid notebook JSON.
         """
-        data = json.loads(Path(path).read_text(encoding="utf-8"))
+        data = json.loads(Path(path).read_text(encoding="utf-8"), object_pairs_hook=_unique_pairs)
         if not isinstance(data, dict):
             raise ValueError(f"Invalid notebook file (expected object): {data!r}")
         return cls.from_dict(data)

@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import math
 
+from cds.core._numeric import finite_number
 from cds.math_utils.special import betai, gammp
 
 __all__ = [
@@ -155,6 +156,9 @@ def beta_credible_interval(
         ValueError: if ``alpha <= 0``, ``beta <= 0``, or ``level`` not in
             ``(0, 1)``.
     """
+    alpha = finite_number(alpha, "alpha")
+    beta = finite_number(beta, "beta")
+    level = finite_number(level, "level")
     if alpha <= 0 or beta <= 0:
         raise ValueError("alpha and beta must be positive")
     if not 0.0 < level < 1.0:
@@ -186,6 +190,9 @@ def gamma_credible_interval(
         ValueError: if ``alpha <= 0``, ``beta <= 0``, or ``level`` not in
             ``(0, 1)``.
     """
+    alpha = finite_number(alpha, "alpha")
+    beta = finite_number(beta, "beta")
+    level = finite_number(level, "level")
     if alpha <= 0 or beta <= 0:
         raise ValueError("alpha and beta must be positive")
     if not 0.0 < level < 1.0:
@@ -212,6 +219,9 @@ def normal_credible_interval(
     Raises:
         ValueError: if ``sigma <= 0`` or ``level`` not in ``(0, 1)``.
     """
+    mu = finite_number(mu, "mu")
+    sigma = finite_number(sigma, "sigma")
+    level = finite_number(level, "level")
     if sigma <= 0:
         raise ValueError("sigma must be positive")
     if not 0.0 < level < 1.0:
@@ -295,6 +305,9 @@ def beta_binomial_update(
             ``k`` outside ``[0, n]``, or ``credible_level`` not in
             ``(0, 1)``.
     """
+    alpha = finite_number(alpha, "alpha")
+    beta = finite_number(beta, "beta")
+    credible_level = finite_number(credible_level, "credible_level")
     if alpha <= 0 or beta <= 0:
         raise ValueError("alpha and beta must be positive")
     if n < 0:
@@ -370,6 +383,9 @@ def gamma_poisson_update(
         ValueError: if ``alpha <= 0``, ``beta <= 0``, ``k < 0``,
             ``exposure <= 0``, or ``credible_level`` not in ``(0, 1)``.
     """
+    alpha = finite_number(alpha, "alpha")
+    beta = finite_number(beta, "beta")
+    credible_level = finite_number(credible_level, "credible_level")
     if alpha <= 0 or beta <= 0:
         raise ValueError("alpha and beta must be positive")
     if k < 0:
@@ -522,6 +538,8 @@ def bayes_factor(
         ValueError: if ``alpha <= 0``, ``beta <= 0``, ``n < 0``,
             ``k`` outside ``[0, n]``, or ``p0`` outside ``[0, 1]``.
     """
+    alpha = finite_number(alpha, "alpha")
+    beta = finite_number(beta, "beta")
     if alpha <= 0 or beta <= 0:
         raise ValueError("alpha and beta must be positive")
     if n < 0:

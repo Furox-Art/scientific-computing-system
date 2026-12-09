@@ -33,9 +33,26 @@ References:
 from __future__ import annotations
 
 import json
+import math
 from collections import deque
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
+
+
+def _require_keys(data: dict[str, object], keys: Iterable[str], what: str) -> None:
+    missing = [key for key in keys if key not in data]
+    if missing:
+        raise ValueError(f"Invalid {what} (missing keys: {missing})")
+
+
+def _unique_pairs(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    result: dict[str, object] = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"duplicate JSON key: {key!r}")
+        result[key] = value
+    return result
 
 
 @dataclass
@@ -81,6 +98,7 @@ class Concept:
         Raises:
             ValueError: if ``data`` is missing keys or has the wrong types.
         """
+        _require_keys(data, ("name", "description", "tags", "metadata"), "concept")
         name = data["name"]
         if not isinstance(name, str):
             raise ValueError(f"Invalid concept name: {name!r}")
@@ -122,6 +140,13 @@ class Relation:
     kind: str
     weight: float = 1.0
 
+    def __post_init__(self) -> None:
+        if isinstance(self.weight, bool) or not isinstance(self.weight, (int, float)):
+            raise TypeError("weight must be a real number")
+        if not math.isfinite(self.weight):
+            raise ValueError("weight must be finite")
+        self.weight = float(self.weight)
+
     def to_dict(self) -> dict[str, object]:
         """Serialize this relation to a JSON-friendly dict."""
         return {
@@ -138,6 +163,7 @@ class Relation:
         Raises:
             ValueError: if ``data`` is missing keys or has the wrong types.
         """
+        _require_keys(data, ("source", "target", "kind", "weight"), "relation")
         source = data["source"]
         target = data["target"]
         kind = data["kind"]
@@ -149,6 +175,8 @@ class Relation:
             raise ValueError(f"Invalid relation kind: {kind!r}")
         weight = data["weight"]
         if not isinstance(weight, int | float) or isinstance(weight, bool):
+            raise ValueError(f"Invalid relation weight: {weight!r}")
+        if not math.isfinite(weight):
             raise ValueError(f"Invalid relation weight: {weight!r}")
         return cls(source=source, target=target, kind=kind, weight=float(weight))
 
@@ -428,6 +456,7 @@ class KnowledgeGraph:
         Raises:
             ValueError: if ``data`` is missing keys or has the wrong types.
         """
+        _require_keys(data, ("name", "concepts", "relations"), "graph")
         name = data["name"]
         if not isinstance(name, str):
             raise ValueError(f"Invalid graph name: {name!r}")
@@ -463,7 +492,7 @@ class KnowledgeGraph:
         Raises:
             ValueError: if the file does not contain valid graph JSON.
         """
-        data = json.loads(Path(path).read_text(encoding="utf-8"))
+        data = json.loads(Path(path).read_text(encoding="utf-8"), object_pairs_hook=_unique_pairs)
         if not isinstance(data, dict):
             raise ValueError(f"Invalid graph file (expected object): {data!r}")
         return cls.from_dict(data)
