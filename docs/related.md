@@ -10,6 +10,11 @@ This documentation site is the front door. The other public repositories are not
 | [axiomize-quantum-skills-2.0](https://github.com/Furox-Art/axiomize-quantum-skills-2.0) | axiomize and the reasoning skill shipped together. Not a separate product. | Prefer the two repositories above. | Prefer the two repositories above. |
 | [quantum-reasoning-skill](https://github.com/Furox-Art/quantum-reasoning-skill) | Agent skill. Copy `SKILL.md`. No published accuracy claim. | `pip install quantum-reasoning-skill` | published on npm |
 | [plan-auditor](https://github.com/Furox-Art/plan-auditor) | Fail-closed check for AI coding plans. Also a GitHub Action. | `pip install plan-auditor` | published on npm |
+| [scientific-toolkit](https://github.com/Furox-Art/scientific-toolkit) | MCP gateway over nine research tools. | `pip install scientific-toolkit` | published on npm |
+| [nomosguard](https://github.com/Furox-Art/evidence-ledger-policy-gate) | Deterministic security decision layer with a hash-chained ledger. | `pip install evidence-ledger-policy-gate` | published on npm |
+| [eq-layer](https://github.com/Furox-Art/eq-layer) | Interaction-policy layer that decides how an agent speaks. | `pip install eq-layer` | published on npm |
+| [literature-evidence-mcp](https://github.com/Furox-Art/literature-evidence-mcp) | Literature MCP server with a hash-chained evidence ledger. | `pip install literature-evidence-mcp` | published on npm |
+| [repocraft](https://github.com/Furox-Art/deterministic-recipe-scaffolder) | Byte-deterministic project scaffolding. | `pip install deterministic-recipe-scaffolder` | published on npm |
 
 All six names are published on npm as of this writing. The npm channel is the
 real distribution path for each; for the two `*-2.0` names check the package

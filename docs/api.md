@@ -4,12 +4,11 @@ Every public CDS subpackage, rendered from the module's own docstrings by
 [mkdocstrings](https://mkdocstrings.github.io/). The distribution is
 `scientific-computing-system`; the import name is **`cds`**.
 
-`src/cds/` currently contains **34 subpackages plus `causal.py` and
-`sensitivity.py`** — 36 public feature modules, every one listed below.
+`src/cds/` contains **34 subpackage directories** (including `cli`) plus `causal.py` and
+`sensitivity.py`** — **35 public feature modules** plus the `cli` subpackage, every one listed below.
 
-`cds modules` prints a **curated 26-entry subset**, not this full list: it omits
-`bayes`, `causal`, `core`, `fractals`, `genetics`, `infotheory`, `interpolate`,
-`pde`, and `wavelets`. This page is the authoritative catalog.
+`cds modules` prints the same 35-entry **curated catalog** with hand-written one-line
+descriptions. This page is the authoritative catalog.
 
 Optional integrations (`cds.plot`, `cds.data_analysis.pandas_io`) need an extra;
 the zero-dependency core does not.
@@ -333,18 +332,20 @@ command list; the commands are:
 | Command | Purpose |
 |---|---|
 | `cds --version` | Print the installed version |
+| `cds version` | Show the installed version |
 | `cds info` | Version, module status, and health summary |
-| `cds modules` | List every scientific module available in the installation |
+| `cds modules` | List the curated catalog of scientific modules |
 | `cds constants` | Table of available physical constants |
 | `cds calc <formula>` | Quick physics calculation (`ke`, `gravity`, `wave`, `gas`) |
 | `cds stats <numbers>` | Descriptive statistics for a comma-separated list |
-| `cds sample <dist>` | Draw samples from a probability distribution |
-| `cds integrate <fn>` | Numerically integrate a built-in function over `[a, b]` |
+| `cds sample <dist>` | Draw samples (`uniform`, `gaussian`, `exponential`, `poisson`; `-n`, `--seed`, `--a`/`--b`, `--mu`/`--sigma`, `--lam`) |
+| `cds integrate <fn>` | Numerically integrate a built-in function (`sin`, `cos`, `exp`, `x2`, `unit`) over `[a, b]` (`--a`/`--b`, `-n`, `--method {simpson,trap}`) |
 | `cds hypothesis <question>` | Generate scientific hypotheses for a question |
-| `cds prompt` | Print a ready-to-use prompt for a custom generator |
-| `cds benchmark` | Run the built-in benchmarks |
-| `cds plot <numbers>` | ASCII plot, or PNG with `--file` when `[plot]` is installed |
+| `cds prompt <question>` | Print a ready-to-use prompt for a custom generator |
+| `cds benchmark` | Print how to run the built-in benchmarks |
+| `cds plot <numbers>` | ASCII plot, or PNG with `--file` when `[plot]` is installed (`--kind {series,hist,acf}`, `--title`) |
 | `cds dashboard` | Launch the Streamlit dashboard (needs `[dashboard]`) |
 
-`cds modules` is the authoritative live catalog — it is generated from the
-installed package, so it cannot drift from the code the way this table could.
+`cds modules` prints the curated 35-entry catalog maintained in
+`cds.cli._system_info`; descriptions are hand-written, so this page —
+not that catalog — is authoritative if the two ever disagree.

@@ -34,7 +34,7 @@ source .venv/bin/activate        # Windows: .venv\Scripts\activate
 # dev and docs tooling. hatchling is the build backend: the editable install
 # and the release-toolchain tests need it, and no extra carries it.
 # This is the same set CI installs (.github/workflows/tests.yml).
-pip install -e ".[test,dev,docs,pandas,plot,property,io]" "hatchling==1.32.4"
+pip install -e ".[test,dev,docs,pandas,plot,property,io]" "hatchling==1.33.0"
 
 # Install pre-commit hooks (run on every commit)
 pre-commit install
@@ -88,7 +88,24 @@ src/cds/
 ├── nlp/                 # Tokenizers, attention, mini GPT
 ├── data_analysis/       # DataSet / DataTable containers + optional pandas interop
 ├── hypothesis/          # Research hypothesis generation engine
-└── knowledge/           # Knowledge-representation helpers
+├── bayes/               # Bayesian conjugate analysis
+├── data_io/             # Memory-bounded streaming plus HDF5/NetCDF adapters
+├── fractals/            # Escape-time and IFS fractals
+├── genetics/            # DNA sequence analysis helpers
+├── infotheory/          # Entropy, divergence and dependence measures
+├── interpolate/         # Interpolation on 1-D samples and regular rectangular grids
+├── pde/                 # Finite-difference PDE solvers on uniform 1-D grids
+├── plot/                # Optional matplotlib scientific plots
+├── provenance/          # Run manifests, hashes, tool versions, decisions
+├── tools/               # Lazy scientific backends plus SciPy/SymPy/Z3 adapters
+├── uncertainty/         # Monte Carlo uncertainty propagation
+├── units/               # SI units, conversions, and dimensional analysis
+├── validation/          # Scientific checks, cross-method verification, final audit
+├── wavelets/            # Haar wavelet transforms (DWT/IDWT)
+├── workflow/            # Approval-gated scientific workflow orchestration
+├── knowledge/           # Knowledge-representation helpers
+├── causal.py            # Assumption-gated causal effect estimators
+└── sensitivity.py       # Dependency-free local parameter sensitivity analysis
 ```
 
 `core/` holds shared building blocks reused across modules; everything else is a
@@ -108,7 +125,7 @@ import from `core/` but `core/` does not import domain modules.
   `pyproject.toml` `[project.optional-dependencies]`, e.g. `cds[pandas]`).
   `tests/test_runtime_dependency_graph.py` enforces this claim in CI.
 - **Typed:** `src/cds/py.typed` marks the package as PEP 561 typed. Keep public
-  signatures annotated; `mypy` runs in pre-commit and CI.
+  signatures annotated; `mypy` runs in CI (deliberately not a pre-commit hook; see `.pre-commit-config.yaml`).
 
 ### Result types
 

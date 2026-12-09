@@ -63,14 +63,14 @@ The package installs 13 subcommands, including:
 |---|---|
 | `cds --help` | Full command list |
 | `cds info` / `cds version` | Version, module status, health summary |
-| `cds modules` | Curated 26-entry module catalog (not the full set) |
+| `cds modules` | Curated 35-entry module catalog |
 | `cds constants` | Physical constants table |
 | `cds calc <formula>` | Quick physics calculation (`ke`, `gravity`, `wave`, `gas`) |
 | `cds stats <numbers>` | Descriptive statistics |
 | `cds sample <dist>` | Draw samples from a probability distribution |
 | `cds integrate <fn>` | Integrate a built-in function over `[a, b]` |
 | `cds hypothesis <q>` / `cds prompt` | Structured hypothesis generation |
-| `cds benchmark` | Built-in benchmarks |
+| `cds benchmark` | Print how to run the built-in benchmarks |
 | `cds plot <numbers> [--file out.png]` | ASCII plot, PNG with the `[plot]` extra |
 | `cds dashboard` | Streamlit dashboard with the `[dashboard]` extra |
 

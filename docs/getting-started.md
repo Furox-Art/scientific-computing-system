@@ -19,10 +19,10 @@ git clone https://github.com/Furox-Art/scientific-computing-system.git
 cd scientific-computing-system
 python -m venv .venv
 source .venv/bin/activate   # Windows PowerShell: .\.venv\Scripts\Activate.ps1
-pip install -e ".[dev,test,docs]"   # ".[all]" adds the optional backends
+pip install -e ".[test,dev,docs,pandas,plot,property,io]" "hatchling==1.33.0"   # the zero-skip CI environment; ".[all]" adds the optional backends
 ```
 
-Requires Python 3.11 or newer.
+Requires Python 3.11-3.13 on Linux, Windows, or macOS (the tested matrix); the npm launcher needs Node >= 18.
 
 ### The npm channel (Node launcher only)
 
@@ -65,7 +65,7 @@ cds calc gas
 # Generate hypotheses
 cds hypothesis "what causes the Hubble tension?" --domain cosmology
 
-# Live module catalog — the authoritative list of what is installed
+# Curated module catalog (hand-written descriptions) — the authoritative list of what is installed
 cds modules
 ```
 
@@ -203,7 +203,7 @@ python examples/scientific_demo.py
 python examples/signals_demo.py
 python examples/fft2_demo.py
 python examples/ml_and_viz_demo.py
-python examples/ml_advanced_demo.py
+python examples/discovery_pipeline_demo.py
 python examples/pca_demo.py
 python examples/ensemble_showcase.py
 
@@ -226,7 +226,7 @@ python examples/hypothesis_custom_generator.py
 
 Notebooks live alongside the scripts:
 `examples/tour_of_numerical_methods.ipynb` and
-`examples/plotting_notebook.ipynb`. `plot_demo.py` and `plotting_notebook.ipynb`
+`examples/plotting_notebook.ipynb`, and `examples/cookbook.ipynb`. `plot_demo.py` and `plotting_notebook.ipynb`
 need the `[plot]` extra.
 
 See [Research Workflows](research-workflows.md) for guidance on using CDS inside
@@ -234,8 +234,8 @@ larger research scripts and discovery pipelines.
 
 ## Project Structure
 
-`src/cds/` holds **34 subpackages** plus `sensitivity.py` and `causal.py`. Run
-`cds modules` for the live catalog.
+`src/cds/` holds **34 subpackage directories** (including `cli`) plus `sensitivity.py` and `causal.py` — 35 feature modules. Run
+`cds modules` for the curated catalog.
 
 ```
 src/cds/

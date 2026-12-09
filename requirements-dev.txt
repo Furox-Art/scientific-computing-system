@@ -9,24 +9,24 @@
 # sync when you change pyproject.toml. To install the package in editable mode
 # alongside these, prefer:
 #
-#   pip install -e ".[all]"
+#   pip install -e ".[test,dev,docs,pandas,plot,property,io]" "hatchling==1.33.0"
 #
-# which is the canonical path used in CONTRIBUTING.md.
+# which is the canonical zero-skip environment used in CONTRIBUTING.md.
 
 -r requirements.txt
 
 # Tooling (maps to the `dev` extra)
 ruff==0.17.6
-mypy>=1.10
+mypy>=2.4.1
 pre-commit
 build
 ipykernel
 notebook
 
 # Type-check support (also part of the `dev` extra): stubs for the optional
-# pandas bridge, with numpy capped so mypy's py3.10 target can parse them.
+# pandas bridge.
 pandas-stubs>=2.0
-numpy>=2.0,<2.5
+numpy>=2.0
 
 # Testing (maps to the `test` + `property` extras)
 # Floor 9.0.3: PYSEC-2026-1845 (tmpdir handling).

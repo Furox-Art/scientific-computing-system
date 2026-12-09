@@ -359,7 +359,7 @@ rpds-py==2026.5.1
     # via
     #   jsonschema
     #   referencing
-ruff==0.17.1
+ruff==0.17.6
     # via scientific-computing-system (pyproject.toml)
 send2trash==2.1.0
     # via jupyter-server

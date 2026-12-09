@@ -31,7 +31,7 @@ It is also published to npm as `scientific-computing-system`, but that package i
 |---|---|
 | **Supply chain: malicious or substituted PyPI artifact** | The release workflow is the sole PyPI publish authority. It builds wheel + sdist on a GitHub-hosted runner from a hash-pinned toolchain, verifies package metadata/version, installs the built wheel, smoke-tests the installed CLI, and publishes through PyPI Trusted Publishing (OIDC). PyPI serves a PEP 740 provenance bundle for 2.2.3 whose subject digest matches the published `sha256`. |
 | **Supply chain: malicious or substituted npm artifact** | The npm workflow is the sole npm publish authority and gates on the registry version-existence check, a `npm pack --dry-run` tarball allowlist, and npm/Python version lockstep. **2.2.3 onward is attested:** the npmjs.com trusted publisher is registered, the workflow publishes in `mode=oidc`, and npm's `--provenance` is honoured, so the registry serves an npm publish attestation plus a SLSA provenance v1 bundle for the released tarball. **1.0.0–2.2.2 are not:** they were published through the token fallback, which cannot mint an attestation, so for those versions the only consumer-side control is `dist.integrity`, which is a content pin rather than proof of origin. See below. |
-| **Registry drift** | Public PyPI is treated as the distribution registry for the library. The release integrity check requires exactly one wheel and one sdist on PyPI and requires the matching GitHub Release to contain no wheel/sdist assets. A registry-policy workflow rechecks the public PyPI package and removes accidental distribution assets from GitHub Releases. |
+| **Registry drift** | Public PyPI is treated as the distribution registry for the library. The release integrity check requires exactly one wheel and one sdist on PyPI and requires the matching GitHub Release to contain no wheel/sdist assets (the signed source-archive snapshot `<repository>-<tag>.tar.gz` attached by `sign-release.yml` is the one permitted tarball). A registry-policy workflow rechecks the public PyPI package and removes accidental distribution assets from GitHub Releases. |
 | **Dependency vulnerabilities** | The core has no required runtime dependencies. Development/test/docs lock files are audited in CI with `pip-audit`; optional backends are isolated behind extras and lazy loading. |
 | **Code execution from package install** | The build backend is `hatchling`; there is no `setup.py` execution and package versioning is static in `pyproject.toml` plus `src/cds/_version.py`. |
 | **Unexpected scientific-tool loading** | Optional tools are selected through an explicit registry/capability layer and are not imported into the zero-dependency core unless requested. |
@@ -41,7 +41,7 @@ It is also published to npm as `scientific-computing-system`, but that package i
 ### Distribution channels and provenance
 
 The two channels carry **different** artifacts and **different** verification
-properties. This section states exactly what is verifiable today. It is
+properties. This section states exactly what was verifiable at the re-check dates noted below. It is
 version-specific; re-check it rather than trusting it indefinitely.
 
 | | PyPI `scientific-computing-system` | npm `scientific-computing-system` |
@@ -131,7 +131,7 @@ repository's publish workflows mints an attestation on each channel:
   published files of 2.2.1–2.2.6, 2.2.8, 2.2.11, 2.2.12 and 2.2.13 on 2026-10-22;
   2.2.7 returns 404 for both its wheel and sdist. Re-checked on 2026-10-30:
   2.2.14, 2.2.15 and 2.2.17 through 2.2.21 all return 200 for both files, and
-  2.2.16 was never published.
+  2.2.16 was never published. Re-checked on 2026-12-09: 2.2.30, the current release, is published on PyPI and npm, and npm serves attestations for it; the per-version history in this section is as recorded on 2026-10-30.
 - **npm** — Trusted Publisher: owner `Furox-Art`, repository
   `scientific-computing-system`, workflow `npm-publish.yml`, environment `npm`.
   Registered before 2.2.3, which is the first npm release published through it

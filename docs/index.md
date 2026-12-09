@@ -3,7 +3,7 @@
 <div class="cds-hero" markdown>
 <p class="cds-hero__title">Computational science, from scratch.</p>
 <p class="cds-hero__tagline">
-CDS is an open-source platform for research, simulation and discovery: 34 subpackages
+CDS is an open-source platform for research, simulation and discovery: 34 subpackage directories
 spanning quantum simulation, FFT, linear algebra, statistics, ODE/PDE, symbolic math,
 machine learning, uncertainty quantification and NLP, implemented in readable pure
 Python with <strong>zero runtime dependencies</strong>.
@@ -46,7 +46,7 @@ Problem-oriented recipes: pick the task, copy the snippet.
 
 <div class="cds-card" markdown>
 ### [API Reference](api.md)
-All 34 public subpackages, generated from the source docstrings.
+All 34 subpackage directories plus `causal.py` and `sensitivity.py`, generated from the source docstrings.
 </div>
 
 <div class="cds-card" markdown>
@@ -91,10 +91,10 @@ research**.
 
 ## Overview of Modules
 
-`src/cds/` contains 34 subpackages plus `causal.py` and `sensitivity.py` — 36
-public feature modules. This table summarises them and the
-[API Reference](api.md) documents each one. (`cds modules` prints a curated
-26-entry subset, not the full catalog.)
+`src/cds/` contains **34 subpackage directories** (including `cli`) plus `causal.py` and
+`sensitivity.py` — **35 public feature modules** plus the `cli` subpackage. This table summarises them and the
+[API Reference](api.md) documents each one. (`cds modules` prints the same
+35-entry curated catalog.)
 
 | Module | Description |
 |--------|-------------|

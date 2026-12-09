@@ -12,10 +12,11 @@ primitives, and no module reaches back up into a higher-level one.
 
 ## 1. Module map
 
-`src/cds/` contains **34 subpackages** plus two single-file modules
-(`causal.py`, `sensitivity.py`). Each subpackage owns one scientific domain
+`src/cds/` contains **34 subpackage directories** (including `cli`) plus two
+single-file feature modules (`causal.py`, `sensitivity.py`) — 35 feature
+modules in total. Each subpackage owns one scientific domain
 and exposes its public API through an `__init__.py` with an explicit
-`__all__`. Run `cds modules` for the same catalog from an installed package.
+`__all__`. Run `cds modules` for the curated catalog from an installed package.
 
 | Module | Responsibility |
 | --- | --- |
@@ -66,8 +67,7 @@ at the top. No module imports something above it, which keeps the graph
 acyclic and lets each layer be understood (and tested) in isolation.
 
 Only cross-subpackage edges that actually appear in `import` statements are
-drawn. 18 subpackages have no outgoing internal dependency at all, so they are
-shown as standalone leaves rather than being forced into a layer.
+drawn. 18 subpackages have no outgoing internal dependency at all (some still receive imports from others, so they are not all fully standalone; the fully standalone set is listed under "Grey (standalone leaves)" below), so they are shown as standalone leaves rather than being forced into a layer.
 
 ```mermaid
 graph TD
@@ -190,7 +190,7 @@ The five colours denote the layers:
 - **Amber (primitives)**: `core` (shared models and numeric guards) and
   `math_utils` (linear algebra and calculus). These change the least and
   are depended on the most.
-- **Grey (standalone leaves)**: 15 subpackages with **no** internal
+- **Grey (standalone leaves)**: 13 subpackages and the 2 single-file modules with **no** internal
   dependency in either direction — `knowledge`, `montecarlo`, `graph`,
   `scientific`, `wavelets`, `genetics`, `fractals`, `infotheory`,
   `interpolate`, `uncertainty`, `sensitivity`, `causal`, `units`, `pde`,
@@ -278,7 +278,7 @@ the output of `linear_regression` feeds `one_sample_ttest`, which feeds
 ## 5. The optional-dependency boundary
 
 CDS keeps its zero-dependency guarantee by isolating anything that needs a
-third-party library behind an **optional adapter**. There are four such
+third-party library behind an **optional adapter**. There are five such
 boundaries today, all resolved lazily at call time:
 
 | Boundary | Extra | How it is isolated |
@@ -287,6 +287,7 @@ boundaries today, all resolved lazily at call time:
 | [`plot/`](https://github.com/Furox-Art/scientific-computing-system/blob/main/src/cds/plot) | `[plot]` | matplotlib is imported lazily on the first plot call, so `import cds.plot` itself is cheap and safe. |
 | [`data_io/`](https://github.com/Furox-Art/scientific-computing-system/blob/main/src/cds/data_io) | `[io]` | HDF5 (h5py) and NetCDF (netCDF4) backends load only when requested; core streaming/CSV I/O stays stdlib-only. |
 | [`tools/`](https://github.com/Furox-Art/scientific-computing-system/blob/main/src/cds/tools) | `[scientific]` | NumPy, SciPy, statsmodels, scikit-learn, SymPy and Z3 are discovered through a capability registry; none is imported by the core. |
+| `cds dashboard` command | `[dashboard]` | Streamlit is imported lazily by the dashboard handler; the core never imports it. |
 
 The shared pattern:
 
@@ -358,8 +359,9 @@ src/cds/
 └── knowledge/
 ```
 
-That is 34 subpackages plus `sensitivity.py` and `causal.py`. The
-`cds modules` command prints the live catalog if this tree ever drifts.
+That is 34 subpackage directories (including `cli`) plus `sensitivity.py` and
+`causal.py` — 35 feature modules. The
+`cds modules` command prints the curated 35-entry catalog.
 
 Tests mirror this layout one-to-one under `tests/` (e.g.
 `src/cds/stats/time_series.py` ↔ `tests/test_stats_time_series.py`), so

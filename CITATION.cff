@@ -21,7 +21,7 @@ abstract: >-
 license: MIT
 repository-code: "https://github.com/Furox-Art/scientific-computing-system"
 url: "https://github.com/Furox-Art/scientific-computing-system"
-date-released: "2026-11-23"
+date-released: "2026-12-05"
 keywords:
   - "pure python"
   - "scientific computing"

@@ -8,7 +8,7 @@ GitHub Actions; nothing is uploaded from a maintainer machine.
 To install all dependencies required for development, testing, and documentation:
 
 ```bash
-pip install -e ".[dev,test,docs]"
+pip install -e ".[test,dev,docs,pandas,plot,property,io]" "hatchling==1.33.0"
 ```
 
 ## Running Quality Checks
@@ -33,7 +33,7 @@ the packaging/release-contract suites.
 
 ## Version Surfaces
 
-The version is written in six places, all of which must agree. Drift fails
+The version is written in seven places, all of which must agree. Drift fails
 `scripts/check_version_lockstep.py` in CI and again in the release workflow.
 
 - `pyproject.toml` — `[project] version` (the authoritative value)
@@ -41,6 +41,7 @@ The version is written in six places, all of which must agree. Drift fails
 - `package.json` — `version` of the npm launcher
 - `codemeta.json` — `version` of the CodeMeta record
 - `CITATION.cff` — top-level and `preferred-citation` version fields
+- `SKILL.md` -- `metadata.version` in the front matter
 - `CHANGELOG.md` — a `## [vX.Y.Z]` heading
 
 `scripts/check_version_discipline.py` additionally requires the new version to be

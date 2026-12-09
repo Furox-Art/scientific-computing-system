@@ -170,12 +170,12 @@ The package installs a `cds` command with 13 subcommands:
 | `cds constants` | Table of physical constants |
 | `cds calc <formula>` | Quick physics calculation (`ke`, `gravity`, `wave`, `gas`) |
 | `cds stats <numbers>` | Descriptive statistics for a comma-separated list |
-| `cds sample <dist>` | Draw samples from a probability distribution |
-| `cds integrate <fn>` | Integrate a built-in function over `[a, b]` |
+| `cds sample <dist>` | Draw samples (`uniform`, `gaussian`, `exponential`, `poisson`; `-n`, `--seed`, `--a`/`--b`, `--mu`/`--sigma`, `--lam`) |
+| `cds integrate <fn>` | Integrate a built-in function (`sin`, `cos`, `exp`, `x2`, `unit`) over `[a, b]` (`--a`/`--b`, `-n`, `--method {simpson,trap}`) |
 | `cds hypothesis <q>` | Generate scientific hypotheses for a question |
-| `cds prompt` | Prompt text for a custom hypothesis generator |
-| `cds benchmark` | Run the built-in benchmarks |
-| `cds plot <numbers>` | ASCII plot, or PNG with `--file` when `[plot]` is installed |
+| `cds prompt <question>` | Prompt text for a custom hypothesis generator |
+| `cds benchmark` | Print how to run the built-in benchmarks |
+| `cds plot <numbers>` | ASCII plot, or PNG with `--file` when `[plot]` is installed (`--kind {series,hist,acf}`, `--title`) |
 | `cds dashboard` | Launch the Streamlit dashboard (needs `[dashboard]`) |
 
 ```console
@@ -193,7 +193,9 @@ scaled contributions and summation remain limited by floating-point range.
 
 ## Optional extras
 
-The core is zero-dependency. Everything below is opt-in:
+**Prerequisites:** Python 3.11-3.13 on Linux, Windows, or macOS for the tested matrix; the npm launcher needs Node >= 18.
+
+The core is zero-dependency. The `[all]` extra bundles every optional backend below; `dev`, `docs`, `test`, `property`, and `promo` are contributor-facing extras (see `pyproject.toml`). Everything below is opt-in:
 
 ```bash
 pip install "scientific-computing-system[scientific]"  # NumPy, SciPy, statsmodels, scikit-learn, SymPy, Z3
@@ -254,15 +256,15 @@ version bump lands on `main` and CI passes.
   job succeeded, and every path requires the exact version to already exist on
   PyPI. The default is OIDC trusted publishing with `--provenance`;
   `use_token_fallback=true` is a break-glass token mode that publishes without
-  provenance.
+  provenance. It also accepts manual `workflow_dispatch` runs and `v*` tag pushes.
 - **`sign-release.yml`** attaches a source archive plus a keyless cosign
   `.sigstore` bundle to the GitHub Release the publish workflow already created.
 - **`pypi-release-policy.yml`** enforces the distribution-free GitHub Release
   policy: it removes forbidden wheel/sdist assets from a matching release and
-  verifies the public PyPI state, reading only the public PyPI JSON API.
+  verifies the public PyPI state, reading only the public PyPI JSON API. It runs after the `Release` workflow completes, on pushes touching the release workflows or integrity script, and via manual dispatch.
 - **`changelog.yml`** is manual-only: it regenerates `CHANGELOG.md` with
   git-cliff for a given tag and opens or updates a single PR on the fixed
-  branch `chore/changelog-regen` for review.
+  branch `chore/changelog-regen` for review. The PR is opened only when `BOT_APP_ID` is configured and `CHANGELOG.md` actually changed.
 
 ## Related projects
 
