@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import math
+
 
 def plot_bar(data: dict[str, float], title: str = "Bar Chart", width: int = 50) -> str:
     """Generate an ASCII bar chart from a dictionary.
@@ -52,6 +54,8 @@ def plot_line(
     """
     if not y_values:
         return "No data to plot."
+    if not all(math.isfinite(v) for v in y_values):
+        raise ValueError("plot_line requires finite values")
 
     # Guard: width must be at least 2; otherwise stride below divides by zero.
     eff_width = max(2, width)

@@ -82,9 +82,10 @@ function runSCS(args) {
     return 1;
   }
 
+  // Inherit the caller's cwd: relative CLI outputs (--output, --file) must
+  // land where the user invoked the command, not in the install tree.
   const child = spawn(python, buildPythonArgs(args), {
     stdio: 'inherit',
-    cwd: __dirname,
   });
 
   child.on('error', (error) => {

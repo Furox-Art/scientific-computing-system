@@ -2,8 +2,28 @@
 
 All notable changes to **scientific-computing-system** will be documented in this file.
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+Versions adhere to [Semantic Versioning](https://semver.org/spec/v2.0.0.html);
+release sections are generated with git-cliff (`cliff.toml`) and hand-curated
+notes may follow them.
+
+## [Unreleased]
+
+### Fixed
+
+- Numeric boundary hardening across solvers, stats and IO (finite-first
+  validation in `cds.core._numeric`, scaled accumulations), plus this
+  final-hunt pass: `ValidationCheck` status coercion (plain-string `"fail"`
+  no longer passes the research gate), duplicate-JSON-key rejection in
+  checkpoints, atomic knowledge/notes/tokenizer saves, deep-JSON
+  `ValueError`s instead of `RecursionError`, extreme-scale-safe
+  correlation/regression/determinant/softmax paths, and clean CLI exits.
+- The npm launcher now inherits the caller's working directory so relative
+  `--output`/`--file` paths resolve where the command was invoked.
+
+### Changed
+
+- Documentation synchronized with the implemented package: module counts,
+  CLI tables, toolchain pins and CI gate lists.
 
 ## Release metadata note - 2026-10-21
 

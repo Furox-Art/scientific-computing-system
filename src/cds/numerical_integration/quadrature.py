@@ -148,10 +148,13 @@ def simpson_38(
     a = finite_number(a, "a")
     b = finite_number(b, "b")
     h = (b - a) / n
-    s = f(a) + f(b)
+    terms = [(1.0, f(a)), (1.0, f(b))]
     for i in range(1, n):
-        s += (3.0 if i % 3 != 0 else 2.0) * f(a + i * h)
-    return (3.0 * h / 8.0) * s
+        terms.append((3.0 if i % 3 != 0 else 2.0, f(a + i * h)))
+    # Scale before summing: a constant 1e308 integrand overflows the raw sum.
+    f_scale = max((abs(v) for _, v in terms), default=0.0) or 1.0
+    s_scaled = sum(c * (v / f_scale) for c, v in terms)
+    return ((3.0 * h / 8.0) * f_scale) * s_scaled
 
 
 def romberg(
@@ -180,10 +183,13 @@ def romberg(
     Raises:
         ValueError: if ``max_iter < 1``.
     """
-    if max_iter < 1:
-        raise ValueError("max_iter must be >= 1")
+    max_iter = integer_at_least(max_iter, "max_iter", 1)
+    a = finite_number(a, "a")
+    b = finite_number(b, "b")
 
     width = b - a
+    if not math.isfinite(width):
+        raise ValueError("integration width must be finite")
     # Both endpoints are evaluated initially; refinements add 1, 2, 4, ... calls.
     n_eval = 2
 
@@ -295,10 +301,11 @@ def gaussian_quadrature(
     Raises:
         ValueError: if ``n < 1``.
     """
-    if n < 1:
-        raise ValueError("n must be >= 1")
-    half = 0.5 * (b - a)
-    mid = 0.5 * (a + b)
+    n = integer_at_least(n, "n", 1)
+    a = finite_number(a, "a")
+    b = finite_number(b, "b")
+    half = (b / 2.0) - (a / 2.0)
+    mid = (a / 2.0) + (b / 2.0)
     total = 0.0
     for node, weight in _gauss_legendre_nodes(n):
         total += weight * f(half * node + mid)

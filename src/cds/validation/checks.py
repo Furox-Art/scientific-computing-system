@@ -8,10 +8,18 @@ from collections.abc import Callable, Iterable, Sequence
 from cds.validation.report import CheckStatus, ValidationCheck, ValidationReport
 
 
+def _is_finite(value: object) -> bool:
+    """``math.isfinite`` that maps huge ints / wrong types to ``False``."""
+    try:
+        return math.isfinite(value)  # type: ignore[arg-type]
+    except (OverflowError, TypeError):
+        return False
+
+
 def check_finite(values: Iterable[float], *, name: str = "finite-values") -> ValidationCheck:
     """Reject NaN and infinite numerical outputs."""
     materialized = list(values)
-    bad = [index for index, value in enumerate(materialized) if not math.isfinite(value)]
+    bad = [index for index, value in enumerate(materialized) if not _is_finite(value)]
     if bad:
         return ValidationCheck(
             name=name,
@@ -36,9 +44,9 @@ def cross_method_agreement(
     name: str = "cross-method-agreement",
 ) -> ValidationCheck:
     """Compare two independently obtained scalar results."""
-    if not all(math.isfinite(value) and value >= 0 for value in (rtol, atol)):
+    if not all(_is_finite(value) and value >= 0 for value in (rtol, atol)):
         raise ValueError("rtol and atol must be finite and non-negative")
-    if not (math.isfinite(primary) and math.isfinite(secondary)):
+    if not (_is_finite(primary) and _is_finite(secondary)):
         return ValidationCheck(
             name=name,
             status=CheckStatus.FAIL,
@@ -81,9 +89,9 @@ def check_bounds(
         index
         for index, (value, (lower, upper)) in enumerate(zip(values, bounds))
         if (
-            not math.isfinite(value)
-            or not math.isfinite(lower)
-            or not math.isfinite(upper)
+            not _is_finite(value)
+            or not _is_finite(lower)
+            or not _is_finite(upper)
             or lower > upper
             or value < lower
             or value > upper
@@ -113,7 +121,7 @@ def check_positive(
     violations = [
         index
         for index, value in enumerate(values)
-        if (value < 0 if allow_zero else value <= 0) or not math.isfinite(value)
+        if not _is_finite(value) or (value < 0 if allow_zero else value <= 0)
     ]
     if violations:
         return ValidationCheck(
@@ -491,10 +499,10 @@ def check_numerical_stability(
     name: str = "numerical-stability",
 ) -> ValidationCheck:
     """Probe local numerical sensitivity using symmetric perturbations."""
-    if relative_step <= 0:
-        raise ValueError("relative_step must be positive")
-    if max_relative_change < 0:
-        raise ValueError("max_relative_change must be non-negative")
+    if not _is_finite(relative_step) or relative_step <= 0:
+        raise ValueError("relative_step must be finite and positive")
+    if not _is_finite(max_relative_change) or max_relative_change < 0:
+        raise ValueError("max_relative_change must be finite and non-negative")
     step = relative_step * max(1.0, abs(point))
     center = function(point)
     left = function(point - step)

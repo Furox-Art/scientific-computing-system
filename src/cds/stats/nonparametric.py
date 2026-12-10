@@ -15,6 +15,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
+from cds.core._numeric import finite_numbers
 from cds.stats.descriptive import average_ranks
 
 
@@ -53,6 +54,8 @@ def mann_whitney_u(a: list[float], b: list[float]) -> RankTestResult:
     """
     if not a or not b:
         raise ValueError("both samples must be non-empty")
+    a = finite_numbers(a, "a")
+    b = finite_numbers(b, "b")
     pooled = [*a, *b]
     ranks = average_ranks(pooled)
     n1 = float(len(a))
@@ -99,6 +102,7 @@ def wilcoxon_signed_rank(differences: list[float]) -> RankTestResult:
     Raises:
         ValueError: if every difference is zero or the input is empty.
     """
+    differences = finite_numbers(differences, "differences")
     nonzero = [d for d in differences if d != 0]
     if not nonzero:
         raise ValueError("all differences are zero; nothing to test")

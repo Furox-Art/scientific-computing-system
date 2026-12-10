@@ -8,6 +8,7 @@ Depth is bounded by ``max_depth``, so recursion depth is never a concern.
 
 from __future__ import annotations
 
+import math
 import random
 from collections.abc import Sequence
 
@@ -124,6 +125,8 @@ class DecisionTreeClassifier:
         width = len(X[0])
         if any(len(row) != width for row in X):
             raise ValueError("all rows must have the same length")
+        if any(not math.isfinite(value) for row in X for value in row):
+            raise ValueError("X must contain only finite values")
         if self.max_features is not None and self.max_features > width:
             raise ValueError("max_features must be <= the number of features")
         self._n_features = width

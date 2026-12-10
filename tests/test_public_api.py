@@ -41,8 +41,22 @@ PUBLIC_MODULES = _public_modules()
 
 def test_public_modules_were_discovered() -> None:
     """Guard the guard: a broken walk must not vacuously pass the suite."""
-    assert len(PUBLIC_MODULES) > 50
+    assert len(PUBLIC_MODULES) == 132
     assert "cds.stats" in PUBLIC_MODULES
+    # Pin the public surface sizes exactly: renaming/removing a public name
+    # in an __all__-less module shrinks the derived set too, so only an
+    # exact-count pin catches it.
+    declared_total = 0
+    implicit_total = 0
+    for module_name in PUBLIC_MODULES:
+        module = importlib.import_module(module_name)
+        declared = getattr(module, "__all__", None)
+        if declared is None:
+            implicit_total += sum(1 for n in vars(module) if not n.startswith("_"))
+        else:
+            declared_total += len(declared)
+    assert declared_total == 745
+    assert implicit_total == 898
 
 
 @pytest.mark.parametrize("module_name", PUBLIC_MODULES)

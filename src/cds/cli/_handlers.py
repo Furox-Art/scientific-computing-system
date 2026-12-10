@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import subprocess
 import sys
@@ -71,7 +72,11 @@ def _cmd_hypothesis(args: argparse.Namespace) -> int:
 
     if args.output:
         data = [h.to_dict() for h in hypos]
-        Path(args.output).write_text(json.dumps(data, indent=2, default=str))
+        try:
+            Path(args.output).write_text(json.dumps(data, indent=2, default=str))
+        except OSError as exc:
+            _print(_render(f"[red]Error:[/] cannot write output {args.output}: {exc}"))
+            return EXIT_ERROR
         _print(_render(f"\n[green]Saved to {args.output}[/]"))
 
     return EXIT_OK
@@ -97,18 +102,22 @@ def _cmd_stats(args: argparse.Namespace) -> int:
     if not data:  # pragma: no cover - split always yields at least one token
         _print(_render("[red]Error:[/] empty list."))
         return EXIT_ERROR
-    rows = [
-        ["n", str(len(data))],
-        ["mean", f"{mean(data):.6g}"],
-        ["median", f"{median(data):.6g}"],
-        ["min", f"{min(data):.6g}"],
-        ["max", f"{max(data):.6g}"],
-        ["p25", f"{percentile(data, 25):.6g}"],
-        ["p75", f"{percentile(data, 75):.6g}"],
-    ]
-    if len(data) > 1:
-        rows.append(["stdev", f"{stdev(data):.6g}"])
-        rows.append(["variance", f"{variance(data):.6g}"])
+    try:
+        rows = [
+            ["n", str(len(data))],
+            ["mean", f"{mean(data):.6g}"],
+            ["median", f"{median(data):.6g}"],
+            ["min", f"{min(data):.6g}"],
+            ["max", f"{max(data):.6g}"],
+            ["p25", f"{percentile(data, 25):.6g}"],
+            ["p75", f"{percentile(data, 75):.6g}"],
+        ]
+        if len(data) > 1:
+            rows.append(["stdev", f"{stdev(data):.6g}"])
+            rows.append(["variance", f"{variance(data):.6g}"])
+    except (ValueError, OverflowError) as exc:
+        _print(_render(f"[red]Error:[/] {exc}"))
+        return EXIT_ERROR
     _print(_format_table("Descriptive stats", ["stat", "value"], rows))
     return EXIT_OK
 
@@ -183,6 +192,9 @@ def _cmd_sample(args: argparse.Namespace) -> int:
             return EXIT_ERROR
     except ValueError as exc:
         _print(_render(f"[red]Error:[/] {exc}"))
+        return EXIT_ERROR
+    if dist != "poisson" and not all(math.isfinite(v) for v in samples_f):
+        _print(_render("[red]Error:[/] sampled values are not finite for these parameters"))
         return EXIT_ERROR
     _print(text)
     return EXIT_OK
@@ -301,7 +313,7 @@ def _cmd_plot(args: argparse.Namespace) -> int:
             # matplotlib is an optional extra; the remedy is an install.
             _print(_render(f"[red]Error:[/] {exc}"))
             return EXIT_MISSING_DEPENDENCY
-        except ValueError as exc:
+        except (ValueError, OSError) as exc:
             _print(_render(f"[red]Error:[/] {exc}"))
             return EXIT_ERROR
         _print(_render(f"[green]Saved[/] {out_file} ({kind})"))
@@ -318,7 +330,12 @@ def _cmd_plot(args: argparse.Namespace) -> int:
 
     from cds.data_analysis.viz import plot_line
 
-    _print(plot_line(data, title=args.title))
+    try:
+        rendered = plot_line(data, title=args.title)
+    except (ValueError, OverflowError) as exc:
+        _print(_render(f"[red]Error:[/] {exc}"))
+        return EXIT_ERROR
+    _print(rendered)
     return EXIT_OK
 
 

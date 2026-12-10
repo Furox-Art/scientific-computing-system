@@ -71,7 +71,10 @@ def _jacobi_eigen(
     of the returned matrix, in arbitrary order (callers sort).
     """
     n = len(matrix)
-    a = [row[:] for row in matrix]
+    # Scale by max magnitude: the absolute tol below would stop after zero
+    # sweeps for tiny-scale covariances (1e-9-scaled data -> identity basis).
+    entry_scale = max((abs(v) for row in matrix for v in row), default=0.0) or 1.0
+    a = [[v / entry_scale for v in row] for row in matrix]
     v = [[1.0 if i == j else 0.0 for j in range(n)] for i in range(n)]
 
     # Quadratic convergence retires every off-diagonal long before max_sweeps
@@ -105,7 +108,7 @@ def _jacobi_eigen(
                     v[k][p] = cos * vkp - sin * vkq
                     v[k][q] = sin * vkp + cos * vkq
 
-    return [a[i][i] for i in range(n)], v
+    return [a[i][i] * entry_scale for i in range(n)], v
 
 
 class PCA:

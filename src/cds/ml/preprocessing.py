@@ -35,10 +35,18 @@ class StandardScaler:
         if any(len(row) != width for row in X):
             raise ValueError("all rows must have the same length")
         n = float(len(X))
-        self._means = [sum(row[d] for row in X) / n for d in range(width)]
-        self._stds = [
-            (sum((row[d] - self._means[d]) ** 2 for row in X) / n) ** 0.5 for d in range(width)
-        ]
+        self._means = []
+        self._stds = []
+        for d in range(width):
+            # Per-column scaling: sums/squares of a constant 1e308 column
+            # overflow before the mean/std can cancel them out.
+            col = [row[d] for row in X]
+            col_scale = max((abs(v) for v in col), default=0.0) or 1.0
+            scaled = [v / col_scale for v in col]
+            mean_s = sum(scaled) / n
+            std_s = (sum((v - mean_s) ** 2 for v in scaled) / n) ** 0.5
+            self._means.append(mean_s * col_scale)
+            self._stds.append(std_s * col_scale)
         self._fitted = True
         return self
 

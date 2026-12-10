@@ -24,6 +24,7 @@ from __future__ import annotations
 import hashlib
 from typing import Protocol
 
+from cds.core._numeric import integer_at_least
 from cds.core.models import Domain, Hypothesis, HypothesisStatus
 
 
@@ -215,6 +216,7 @@ class SimpleOfflineGenerator:
         **kwargs: object,
     ) -> list[Hypothesis]:
         """Generate `n` hypotheses from the built-in domain templates."""
+        n = integer_at_least(n, "n", 0)
         # Ensure domain is a Domain enum instance. ``Domain`` subclasses
         # ``str``, so the isinstance guard is True for both plain strings and
         # enum members; the False branch (skip mapping) is therefore

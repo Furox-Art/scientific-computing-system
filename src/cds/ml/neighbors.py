@@ -102,20 +102,19 @@ class KNeighborsClassifier:
         return {label: c / total for label, c in counts.items()}
 
     def predict(self, x: list[float]) -> str | int:
-        """Majority label among the ``k`` nearest training rows."""
+        """Majority label among the ``k`` nearest training rows.
+
+        Ties resolve to the label seen first among the neighbours (the
+        same first-appearance order as :meth:`predict_proba` keys).
+        """
         counts: dict[str | int, int] = {}
-        best_label: str | int = ""
-        best_count = -1
+        order: list[str | int] = []
         for idx in _k_nearest(self._X, x, self.k, context="query"):
             label = self._y[idx]
-            c = counts.get(label, 0) + 1
-            counts[label] = c
-            # A strictly-greater comparison makes the earliest-seen label win
-            # ties, independent of hash order — same rule as predict_proba.
-            if c > best_count:
-                best_count = c
-                best_label = label
-        return best_label
+            if label not in counts:
+                order.append(label)
+            counts[label] = counts.get(label, 0) + 1
+        return max(order, key=lambda label: counts[label])
 
 
 class KNeighborsRegressor:

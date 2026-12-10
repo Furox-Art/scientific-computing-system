@@ -172,12 +172,16 @@ def power_t_test(
         ValueError: if effect_size == 0, n_per_group < 2, or alpha lies
             outside (0, 1).
     """
+    effect_size = finite_number(effect_size, "effect_size")
     if effect_size == 0.0:
         raise ValueError("effect_size must be non-zero")
     if n_per_group < 2:
         raise ValueError("n_per_group must be >= 2")
     _validate_alpha(alpha)
-    n = float(n_per_group)
+    try:
+        n = float(n_per_group)
+    except OverflowError:
+        raise ValueError("n_per_group must be finite") from None
     df = 2.0 * n - 2.0
     delta = effect_size * math.sqrt(n / 2.0)
     crit = _critical_t(df, alpha, two_sided)

@@ -19,7 +19,7 @@ def kinetic_energy(mass: float, velocity: float) -> float:
     """KE = 0.5 * m * v^2"""
     mass = _non_negative(mass, "mass")
     velocity = finite_number(velocity, "velocity")
-    return 0.5 * mass * velocity**2
+    return (0.5 * mass) * velocity * velocity
 
 
 def gravitational_force(m1: float, m2: float, r: float) -> float:
@@ -32,7 +32,7 @@ def gravitational_force(m1: float, m2: float, r: float) -> float:
         raise ValueError("distance can't be zero")
     if r < 0:
         raise ValueError("distance must be positive")
-    return G * m1 * m2 / r**2
+    return ((G * m1) / r) * m2 / r
 
 
 def wave_frequency(wavelength: float) -> float:
@@ -52,7 +52,7 @@ def ideal_gas_pressure(n_moles: float, temperature: float, volume: float) -> flo
     volume = finite_number(volume, "volume")
     if volume <= 0:
         raise ValueError("volume must be positive")
-    return n_moles * R * temperature / volume
+    return ((n_moles / volume) * temperature) * R
 
 
 def photon_energy(frequency: float) -> float:
@@ -75,11 +75,15 @@ def de_broglie_wavelength(mass: float, velocity: float) -> float:
     h = get_constant("h")
     mass = finite_number(mass, "mass")
     velocity = finite_number(velocity, "velocity")
-    mv = mass * velocity
-    if mv == 0:
+    if mass == 0 or velocity == 0:
         raise ValueError("momentum can't be zero")
-    if not math.isfinite(mv):
+    mv = mass * velocity
+    if math.isinf(mv):
         raise OverflowError("momentum overflow: result is not finite")
+    if mv == 0.0:
+        # Product underflowed (e.g. 1e-162 * 1e-162) although neither
+        # factor is zero: divide stepwise instead of reporting zero momentum.
+        return (h / mass) / velocity
     return h / mv
 
 
@@ -107,7 +111,7 @@ def coulomb_force(q1: float, q2: float, r: float) -> float:
         raise ValueError("distance must be positive")
     eps0 = get_constant("epsilon_0")
     k = 1.0 / (4.0 * math.pi * eps0)
-    return k * abs(q1 * q2) / (r**2)
+    return ((k * abs(q1)) / r) * (abs(q2) / r)
 
 
 def centripetal_acceleration(velocity: float, radius: float) -> float:
@@ -116,7 +120,7 @@ def centripetal_acceleration(velocity: float, radius: float) -> float:
     radius = finite_number(radius, "radius")
     if radius <= 0:
         raise ValueError("radius must be positive")
-    return (velocity**2) / radius
+    return (velocity / radius) * velocity
 
 
 def pendulum_period(length: float, g: float | None = None) -> float:

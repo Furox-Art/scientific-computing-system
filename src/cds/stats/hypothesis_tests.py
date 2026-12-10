@@ -11,6 +11,7 @@ import math
 from dataclasses import dataclass
 from typing import Any
 
+from cds.core._numeric import finite_number
 from cds.stats import _distributions
 from cds.stats._distributions import (
     chi2_sf,
@@ -62,15 +63,22 @@ class TestResult:
     p_value: float
 
 
+def _isfinite(value: object) -> bool:
+    try:
+        return math.isfinite(value)  # type: ignore[arg-type]
+    except (OverflowError, TypeError):
+        return False
+
+
 def _validate_finite_sample(values: list[float], name: str, *, minimum: int) -> None:
     if len(values) < minimum:
         raise ValueError(f"{name} needs at least {minimum} observations")
-    if any(not math.isfinite(value) for value in values):
+    if any(not _isfinite(value) for value in values):
         raise ValueError(f"{name} observations must be finite")
 
 
 def _validate_count_values(values: list[float], name: str, *, positive: bool) -> None:
-    if any(not math.isfinite(value) for value in values):
+    if any(not _isfinite(value) for value in values):
         raise ValueError(f"{name} counts must be finite")
     if positive:
         if any(value <= 0 for value in values):
@@ -82,7 +90,7 @@ def _validate_count_values(values: list[float], name: str, *, positive: bool) ->
 def one_sample_ttest(data: list[float], popmean: float = 0.0) -> TestResult:
     """Two-sided one-sample Student t-test against ``popmean``."""
     _validate_finite_sample(data, "sample", minimum=2)
-    if not math.isfinite(popmean):
+    if not _isfinite(popmean):
         raise ValueError("population mean must be finite")
     n = len(data)
     df = n - 1
@@ -102,8 +110,15 @@ def two_sample_ttest(
     _validate_finite_sample(a, "first sample", minimum=2)
     _validate_finite_sample(b, "second sample", minimum=2)
     na, nb = len(a), len(b)
-    va, vb = variance(a, ddof=1), variance(b, ddof=1)
-    difference = mean(a) - mean(b)
+    ma, mb = mean(a), mean(b)
+    # Common-scale variances: va/vb themselves overflow at ~1e160 sample
+    # scale although the t statistic and Welch df are scale-invariant.
+    scale = max([abs(v - ma) for v in a] + [abs(v - mb) for v in b] + [0.0])
+    if scale == 0.0:
+        raise ValueError("zero variance; t-test undefined")
+    va = variance([v / scale for v in a], ddof=1)
+    vb = variance([v / scale for v in b], ddof=1)
+    difference = (ma - mb) / scale
 
     if equal_var:
         df = na + nb - 2
@@ -113,13 +128,9 @@ def two_sample_ttest(
     else:
         variance_term = va / na + vb / nb
         se = math.sqrt(variance_term)
-        if se == 0.0:
-            raise ValueError("zero variance; t-test undefined")
         denominator = (va / na) ** 2 / (na - 1) + (vb / nb) ** 2 / (nb - 1)
         df_effective = variance_term**2 / denominator
 
-    if se == 0.0:
-        raise ValueError("zero variance; t-test undefined")
     statistic = difference / se
     return TestResult(
         statistic=statistic,
@@ -260,11 +271,19 @@ def paired_cohens_d(a: list[float], b: list[float]) -> float:
 
 def eta_squared_from_f(f: float, df1: int, df2: int) -> float:
     """Eta-squared effect size derived from an ANOVA F statistic."""
-    if not math.isfinite(f) or f < 0.0:
+    try:
+        f = finite_number(f, "F statistic")
+    except TypeError as exc:
+        raise ValueError("F statistic must be finite and non-negative") from exc
+    if f < 0.0:
         raise ValueError("F statistic must be finite and non-negative")
     if df1 < 1 or df2 < 1:
         raise ValueError("df1 and df2 must be >= 1")
-    return (f * df1) / (f * df1 + df2)
+    if f == 0.0:
+        return 0.0
+    # 1 / (1 + df2/(f*df1)): f*df1 overflows to inf for huge F, where the
+    # direct form yielded inf/inf = NaN instead of ~1.0.
+    return 1.0 / (1.0 + df2 / (f * df1))
 
 
 def cramers_v(table: list[list[float]]) -> float:
@@ -286,6 +305,10 @@ def bonferroni_corrected_alpha(alpha: float, k: int) -> float:
     """Return the Bonferroni per-test alpha for ``k`` comparisons."""
     if k < 1:
         raise ValueError("number of comparisons k must be >= 1")
-    if not math.isfinite(alpha) or not 0.0 < alpha < 1.0:
+    try:
+        alpha = finite_number(alpha, "alpha")
+    except TypeError as exc:
+        raise ValueError("alpha must be finite and in the open interval (0, 1)") from exc
+    if not 0.0 < alpha < 1.0:
         raise ValueError("alpha must be finite and in the open interval (0, 1)")
     return alpha / k

@@ -730,7 +730,7 @@ class TestNote:
         assert "`x`" in md and "`y`" in md
         assert "## Linked concepts" in md
         assert "`c1`" in md
-        assert md.rstrip().endswith("b") is False or "b" in md  # body present
+        assert "\nb\n" in md  # body rendered as its own line
 
     def test_to_markdown_minimal(self) -> None:
         n = Note(id="n1", title="t", body="b")

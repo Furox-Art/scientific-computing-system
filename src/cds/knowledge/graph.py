@@ -34,6 +34,8 @@ from __future__ import annotations
 
 import json
 import math
+import os
+import tempfile
 from collections import deque
 from collections.abc import Iterable
 from dataclasses import dataclass, field
@@ -41,9 +43,32 @@ from pathlib import Path
 
 
 def _require_keys(data: dict[str, object], keys: Iterable[str], what: str) -> None:
+    if not isinstance(data, dict):
+        raise ValueError(f"Invalid {what} (expected object): {data!r}")
     missing = [key for key in keys if key not in data]
     if missing:
         raise ValueError(f"Invalid {what} (missing keys: {missing})")
+
+
+def _atomic_write_text(path: str | Path, text: str) -> None:
+    """Write ``text`` atomically: encode first, temp file, then replace.
+
+    Encoding up front means an unencodable string (e.g. a lone surrogate)
+    raises before the destination is touched, instead of truncating a
+    previously good file to zero bytes.
+    """
+    dest = Path(path)
+    payload = text.encode("utf-8")
+    fd, tmp_name = tempfile.mkstemp(dir=dest.parent, prefix=f".{dest.name}.", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(payload)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(tmp_name, dest)
+    except BaseException:
+        Path(tmp_name).unlink(missing_ok=True)
+        raise
 
 
 def _unique_pairs(pairs: list[tuple[str, object]]) -> dict[str, object]:
@@ -143,9 +168,13 @@ class Relation:
     def __post_init__(self) -> None:
         if isinstance(self.weight, bool) or not isinstance(self.weight, (int, float)):
             raise TypeError("weight must be a real number")
-        if not math.isfinite(self.weight):
+        try:
+            normalized = float(self.weight)
+        except OverflowError:
+            raise ValueError("weight must be finite") from None
+        if not math.isfinite(normalized):
             raise ValueError("weight must be finite")
-        self.weight = float(self.weight)
+        self.weight = normalized
 
     def to_dict(self) -> dict[str, object]:
         """Serialize this relation to a JSON-friendly dict."""
@@ -176,9 +205,13 @@ class Relation:
         weight = data["weight"]
         if not isinstance(weight, int | float) or isinstance(weight, bool):
             raise ValueError(f"Invalid relation weight: {weight!r}")
-        if not math.isfinite(weight):
+        try:
+            normalized_weight = float(weight)
+        except OverflowError:
+            raise ValueError(f"Invalid relation weight: {weight!r}") from None
+        if not math.isfinite(normalized_weight):
             raise ValueError(f"Invalid relation weight: {weight!r}")
-        return cls(source=source, target=target, kind=kind, weight=float(weight))
+        return cls(source=source, target=target, kind=kind, weight=normalized_weight)
 
 
 @dataclass
@@ -471,19 +504,23 @@ class KnowledgeGraph:
             if not isinstance(item, dict):
                 raise ValueError(f"Invalid concept entry: {item!r}")
             concept = Concept.from_dict(item)
+            if concept.name in graph.concepts:
+                raise ValueError(f"Duplicate concept name: {concept.name!r}")
             graph.concepts[concept.name] = concept
         for item in relations_raw:
             if not isinstance(item, dict):
                 raise ValueError(f"Invalid relation entry: {item!r}")
-            graph.relations.append(Relation.from_dict(item))
+            relation = Relation.from_dict(item)
+            if relation.source not in graph.concepts or relation.target not in graph.concepts:
+                raise ValueError(
+                    f"Relation references unknown concept(s): {relation.source!r} -> {relation.target!r}"
+                )
+            graph.relations.append(relation)
         return graph
 
     def save(self, path: str | Path) -> None:
-        """Write this graph to ``path`` as indented UTF-8 JSON."""
-        Path(path).write_text(
-            json.dumps(self.to_dict(), ensure_ascii=False, indent=2),
-            encoding="utf-8",
-        )
+        """Write this graph to ``path`` as indented UTF-8 JSON (atomically)."""
+        _atomic_write_text(path, json.dumps(self.to_dict(), ensure_ascii=False, indent=2))
 
     @classmethod
     def load(cls, path: str | Path) -> KnowledgeGraph:
@@ -492,7 +529,12 @@ class KnowledgeGraph:
         Raises:
             ValueError: if the file does not contain valid graph JSON.
         """
-        data = json.loads(Path(path).read_text(encoding="utf-8"), object_pairs_hook=_unique_pairs)
+        try:
+            data = json.loads(
+                Path(path).read_text(encoding="utf-8"), object_pairs_hook=_unique_pairs
+            )
+        except RecursionError as exc:
+            raise ValueError("graph JSON is nested too deeply") from exc
         if not isinstance(data, dict):
             raise ValueError(f"Invalid graph file (expected object): {data!r}")
         return cls.from_dict(data)

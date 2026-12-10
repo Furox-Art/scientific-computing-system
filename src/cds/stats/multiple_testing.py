@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import math
 from collections.abc import Sequence
 from dataclasses import dataclass
 from enum import Enum
@@ -36,7 +35,11 @@ class MultipleTestingResult:
 
 
 def _validate(p_values: Sequence[float], alpha: float) -> tuple[float, ...]:
-    if not math.isfinite(alpha) or not 0.0 < alpha < 1.0:
+    try:
+        alpha = finite_number(alpha, "alpha")
+    except (TypeError, ValueError) as exc:
+        raise ValueError("alpha must be finite and strictly between 0 and 1") from exc
+    if not 0.0 < alpha < 1.0:
         raise ValueError("alpha must be finite and strictly between 0 and 1")
     try:
         values = tuple(finite_number(value, "p-value") for value in p_values)

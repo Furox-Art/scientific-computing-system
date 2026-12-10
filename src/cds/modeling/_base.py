@@ -189,7 +189,10 @@ def _coerce(value: Expression | float | int) -> Expression:
         raise TypeError(
             f"unsupported operand type {type(value).__name__!r}; expected Expression or number"
         )
-    return Constant(float(value))
+    try:
+        return Constant(float(value))
+    except OverflowError:
+        raise ValueError("value must be finite") from None
 
 
 def _subs(expr: Expression, values: dict[str, float]) -> Expression:

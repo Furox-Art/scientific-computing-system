@@ -73,9 +73,10 @@ and what to register to close the npm gap.
 
 ## What's inside
 
-`src/cds/` holds **34 subpackages plus `causal.py` and `sensitivity.py`**. That is
-35 public feature modules — the `cds` CLI entry point is the 36th subpackage —
-exporting **507 names** (343 functions, 164 classes), all pure standard library.
+`src/cds/` holds **34 subpackages** (including the `cds.cli` entry point) plus
+the top-level public modules `causal.py` and `sensitivity.py` — 35 public
+feature modules in all — exporting **507 names** (343 functions, 164 classes),
+all pure standard library.
 `tests/test_readme_surface.py` derives these numbers from the package, so they
 cannot drift silently.
 
@@ -106,11 +107,10 @@ cannot drift silently.
 
 The authoritative per-module list is the [API reference](https://furox-art.github.io/scientific-computing-system/api/).
 
-!!! note "`cds modules` is a curated subset"
-    `cds modules` prints 26 entries. It is **not** the full catalog: it omits
-    `bayes`, `causal`, `core`, `fractals`, `genetics`, `infotheory`, `interpolate`,
-    `pde`, and `wavelets`. Use the [API reference](https://furox-art.github.io/scientific-computing-system/api/)
-    or `src/cds/` for the complete set.
+!!! note "`cds modules` is exhaustive"
+    `cds modules` prints 35 entries �?" the full public feature-module catalog,
+    the same set as the area table above. Use the [API reference](https://furox-art.github.io/scientific-computing-system/api/)
+    or `src/cds/` for per-module detail.
 
 ### Runnable examples and the dashboard
 

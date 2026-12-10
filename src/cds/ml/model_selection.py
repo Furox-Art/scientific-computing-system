@@ -95,7 +95,8 @@ def k_fold_indices(
     for fold in range(k):
         size = base + 1 if fold < extra else base
         test = indices[start : start + size]
-        train = [i for i in indices if i not in set(test)]
+        test_set = set(test)
+        train = [i for i in indices if i not in test_set]
         folds.append((train, test))
         start += size
     return folds

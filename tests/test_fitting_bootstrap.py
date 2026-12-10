@@ -94,6 +94,9 @@ def test_bootstrap_supports_robust_absolute_loss() -> None:
     )
     assert result.diagnostics.bootstrap_confidence_intervals is not None
     assert result.diagnostics.standard_errors is not None
+    # Absolute loss must resist the x=10 outlier (squared loss pulls b to ~8.3).
+    assert result.parameters["a"] == pytest.approx(2.0, abs=0.05)
+    assert result.parameters["b"] == pytest.approx(1.0, abs=0.05)
 
 
 def test_uncertainty_none_and_auto_preserve_fast_behavior() -> None:

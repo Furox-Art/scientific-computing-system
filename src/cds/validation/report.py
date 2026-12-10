@@ -23,6 +23,20 @@ class ValidationCheck:
     message: str
     details: dict[str, object] = field(default_factory=dict)
 
+    def __post_init__(self) -> None:
+        # Coerce plain status strings (e.g. from JSON glue code) to the enum
+        # and refuse anything else: an unvalidated "fail" string compared by
+        # identity against CheckStatus.FAIL once turned a failed required
+        # check into a READY gate verdict.
+        try:
+            object.__setattr__(self, "status", CheckStatus(self.status))
+        except ValueError:
+            raise ValueError(f"invalid check status: {self.status!r}") from None
+        if not isinstance(self.name, str) or not self.name:
+            raise ValueError(f"check name must be a non-empty string: {self.name!r}")
+        if not isinstance(self.message, str):
+            raise ValueError(f"check message must be a string: {self.message!r}")
+
 
 @dataclass
 class ValidationReport:

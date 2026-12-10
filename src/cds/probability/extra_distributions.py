@@ -25,6 +25,8 @@ from __future__ import annotations
 
 import math
 
+from cds.core._numeric import finite_number, require_integer
+
 
 def geometric_pmf(k: int, p: float) -> float:
     """Geometric PMF counting trials until the first success (``k >= 1``).
@@ -41,6 +43,8 @@ def geometric_pmf(k: int, p: float) -> float:
     Raises:
         ValueError: if ``p`` is outside ``[0, 1]`` or ``k < 1``.
     """
+    k = require_integer(k, "k")
+    p = finite_number(p, "p")
     if not (0 <= p <= 1):
         raise ValueError("p must be in [0, 1]")
     if k < 1:
@@ -167,13 +171,29 @@ def negative_binomial_pmf(k: int, r: int, p: float) -> float:
     Raises:
         ValueError: if ``p`` is outside ``[0, 1]``, ``r < 1`` or ``k < 0``.
     """
+    k = require_integer(k, "k")
+    r = require_integer(r, "r")
+    p = finite_number(p, "p")
     if not (0 <= p <= 1):
         raise ValueError("p must be in [0, 1]")
     if r < 1:
         raise ValueError("r must be a positive integer")
     if k < 0:
         raise ValueError("k must be non-negative")
-    return math.comb(k + r - 1, k) * (p**r) * ((1.0 - p) ** k)
+    if p == 0.0:
+        return 0.0
+    if p == 1.0:
+        return 1.0 if k == 0 else 0.0
+    # Log-space evaluation: the direct comb() product overflows float
+    # conversion for ordinary counts like k=r=2000.
+    log_probability = (
+        math.lgamma(k + r)
+        - math.lgamma(k + 1)
+        - math.lgamma(r)
+        + r * math.log(p)
+        + k * math.log1p(-p)
+    )
+    return math.exp(log_probability) if log_probability > -745.0 else 0.0
 
 
 def negative_binomial_cdf(k: int, r: int, p: float) -> float:

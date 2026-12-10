@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from cds.core._numeric import finite_number
 from cds.validation.report import CheckStatus, ValidationCheck, ValidationReport
 
 
@@ -22,16 +23,12 @@ class DataProfile:
     parameters: int = 0
 
     def __post_init__(self) -> None:
-        if self.observations < 0:
-            raise ValueError("observations must be non-negative")
-        if self.total_values < 0:
-            raise ValueError("total_values must be non-negative")
-        if self.missing_values < 0:
-            raise ValueError("missing_values must be non-negative")
+        for fname in ("observations", "total_values", "missing_values", "parameters"):
+            value = getattr(self, fname)
+            if type(value) is not int or value < 0:
+                raise ValueError(f"{fname} must be a non-negative integer: {value!r}")
         if self.missing_values > self.total_values:
             raise ValueError("missing_values cannot exceed total_values")
-        if self.parameters < 0:
-            raise ValueError("parameters must be non-negative")
 
     @property
     def missing_fraction(self) -> float:
@@ -50,15 +47,33 @@ class DataRequirement:
     min_observations_per_parameter: float | None = None
 
     def __post_init__(self) -> None:
-        if self.min_observations < 0:
-            raise ValueError("min_observations must be non-negative")
+        if type(self.min_observations) is not int or self.min_observations < 0:
+            raise ValueError(
+                f"min_observations must be a non-negative integer: {self.min_observations!r}"
+            )
+        try:
+            object.__setattr__(
+                self,
+                "max_missing_fraction",
+                finite_number(self.max_missing_fraction, "max_missing_fraction"),
+            )
+        except TypeError as exc:
+            raise ValueError("max_missing_fraction must be a real number") from exc
         if not 0.0 <= self.max_missing_fraction <= 1.0:
             raise ValueError("max_missing_fraction must lie in [0, 1]")
-        if (
-            self.min_observations_per_parameter is not None
-            and self.min_observations_per_parameter <= 0
-        ):
-            raise ValueError("min_observations_per_parameter must be positive when provided")
+        if self.min_observations_per_parameter is not None:
+            try:
+                object.__setattr__(
+                    self,
+                    "min_observations_per_parameter",
+                    finite_number(
+                        self.min_observations_per_parameter, "min_observations_per_parameter"
+                    ),
+                )
+            except TypeError as exc:
+                raise ValueError("min_observations_per_parameter must be a real number") from exc
+            if self.min_observations_per_parameter <= 0:
+                raise ValueError("min_observations_per_parameter must be positive when provided")
 
 
 def assess_data_adequacy(

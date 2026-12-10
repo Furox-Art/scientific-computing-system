@@ -147,11 +147,18 @@ def test_readme_cli_subcommand_count_and_table_match_parser() -> None:
     )
 
 
-def test_readme_does_not_call_cds_modules_a_live_list() -> None:
-    """`cds modules` is a curated subset. Calling it live or authoritative is wrong."""
+def test_readme_modules_count_matches_catalog() -> None:
+    """`cds modules` is exhaustive: README's count must match the catalog
+    and the feature-module set derived from src/cds."""
+    from cds.cli._system_info import _MODULE_INFO
+
     readme = _readme()
-    for phrase in ("live module catalog", "live list", "authoritative if this page"):
-        assert phrase not in readme, f"README still calls `cds modules` exhaustive: {phrase!r}"
+    match = re.search(r"prints (\d+) entries", readme)
+    assert match is not None, "README no longer states the `cds modules` entry count"
+    assert int(match.group(1)) == len(_MODULE_INFO) == len(_feature_modules()), (
+        f"README says {match.group(1)} `cds modules` entries; catalog has "
+        f"{len(_MODULE_INFO)}, src/cds feature modules {len(_feature_modules())}"
+    )
 
 
 def test_readme_benchmark_claim_matches_the_committed_artifact() -> None:

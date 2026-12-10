@@ -188,6 +188,15 @@ def svd(a: Matrix, *, tol: float = 1e-12, max_sweeps: int = 50) -> SVDResult:
     if max_sweeps < 1:
         raise ValueError("max_sweeps must be at least 1")
 
+    # Scale by the max magnitude only when squares would overflow
+    # (|entry| > ~1e154): Jacobi is scale-equivariant, and singular values
+    # rescale at the end. Below that threshold the unscaled path keeps
+    # tiny singular values exact instead of flushing them subnormal.
+    raw_scale = max((abs(v) for row in a for v in row), default=0.0)
+    entry_scale = raw_scale if raw_scale > 1e150 else 1.0
+    if entry_scale != 1.0:
+        a = [[v / entry_scale for v in row] for row in a]
+
     # Hestenes one-sided Jacobi: rotate the columns of A itself (W = A·V),
     # accumulating the rotations into V. No Gram matrix is formed anywhere.
     w = [row[:] for row in a]
@@ -222,7 +231,7 @@ def svd(a: Matrix, *, tol: float = 1e-12, max_sweeps: int = 50) -> SVDResult:
         cols.append(_next_basis_column(cols, m))
 
     u = [[cols[j][i] for j in range(m)] for i in range(m)]
-    values = [svals[order[pos]] for pos in range(k_dim)]
+    values = [svals[order[pos]] * entry_scale for pos in range(k_dim)]
     # `order` permutes the Jacobi output into descending singular value, and it
     # must be applied to V as well as to U and the values. Returning
     # `transpose(v)` unpermuted left row j of Vt paired with the wrong singular

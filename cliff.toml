@@ -9,8 +9,9 @@
 #   git cliff --latest               # generate latest tag's section
 #   git cliff --unreleased           # everything since last tag
 #
-# In CI: workflow runs `git cliff --bump --output CHANGELOG.md` on release
-# and commits the result back to main.
+# In CI: the changelog workflow is manual-dispatch only; it runs
+# `git cliff --tag <input>` and opens a PR only when the generated section
+# changed and the repo is configured for it. It never commits to main.
 
 [changelog]
 # Header for the changelog file
@@ -19,8 +20,8 @@ header = """
 
 All notable changes to **scientific-computing-system** will be documented in this file.
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+Versions adhere to [Semantic Versioning](https://semver.org/spec/v2.0.0.html);
+release sections are generated with git-cliff and hand-curated notes may follow them.
 
 """
 # Template for each release section

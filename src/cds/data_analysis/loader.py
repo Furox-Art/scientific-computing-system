@@ -43,6 +43,9 @@ class DataTable:
         """Quick summary stats for numeric columns."""
         from cds.stats.descriptive import mean, median, stdev
 
+        if any(len(row) != len(self.headers) for row in self.rows):
+            raise ValueError("ragged table: row lengths do not match headers")
+
         result: dict[str, dict[str, float]] = {}
         for h in self.headers:
             try:

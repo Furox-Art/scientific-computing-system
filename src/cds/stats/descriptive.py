@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import math
 
-from cds.core._numeric import NEAR_ZERO, finite_number, finite_numbers, integer_at_least
+from cds.core._numeric import finite_number, finite_numbers, integer_at_least
 
 # Above this magnitude the plain sum can overflow even though the mean itself
 # is representable; scaled summation keeps huge finite inputs finite.
@@ -121,10 +121,17 @@ def correlation(x: list[float], y: list[float]) -> float:
         raise ValueError("correlation requires at least two data points")
 
     mx, my = mean(x), mean(y)
-    num = sum((xi - mx) * (yi - my) for xi, yi in zip(x, y))
-    den = math.sqrt(sum((xi - mx) ** 2 for xi in x) * sum((yi - my) ** 2 for yi in y))
-
-    return num / den if den > NEAR_ZERO else 0.0
+    # Center and scale before squaring: raw squares overflow at 1e200
+    # scale and underflow at 1e-200, while the ratio is scale-invariant.
+    dx = [xi - mx for xi in x]
+    dy = [yi - my for yi in y]
+    sx = max((abs(v) for v in dx), default=0.0)
+    sy = max((abs(v) for v in dy), default=0.0)
+    if sx == 0.0 or sy == 0.0:
+        return 0.0
+    num = sum((a / sx) * (b / sy) for a, b in zip(dx, dy))
+    den = math.sqrt(sum((a / sx) ** 2 for a in dx) * sum((b / sy) ** 2 for b in dy))
+    return num / den if den > 0.0 else 0.0
 
 
 def average_ranks(values: list[float]) -> list[float]:
@@ -158,6 +165,8 @@ def spearman_correlation(x: list[float], y: list[float]) -> float:
         raise ValueError("lists must be the same length")
     if len(x) < 2:
         raise ValueError("spearman_correlation requires at least two data points")
+    x = finite_numbers(x, "x")
+    y = finite_numbers(y, "y")
     rx = _average_ranks(x)
     ry = _average_ranks(y)
     return correlation(rx, ry)
@@ -194,7 +203,7 @@ def z_scores(data: list[float], ddof: int = 1) -> list[float]:
     if not data:
         raise ValueError("z_scores requires at least one data point")
     s = stdev(data, ddof=ddof)
-    if s <= NEAR_ZERO:
+    if s == 0.0:
         raise ValueError("z_scores requires non-zero standard deviation")
     m = mean(data)
     return [(x - m) / s for x in data]

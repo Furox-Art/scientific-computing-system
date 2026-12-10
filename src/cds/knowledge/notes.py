@@ -18,15 +18,35 @@ how a citation works in a lab notebook.
 from __future__ import annotations
 
 import json
+import os
+import tempfile
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
 
 
 def _require_keys(data: dict[str, object], keys: Iterable[str], what: str) -> None:
+    if not isinstance(data, dict):
+        raise ValueError(f"Invalid {what} (expected object): {data!r}")
     missing = [key for key in keys if key not in data]
     if missing:
         raise ValueError(f"Invalid {what} (missing keys: {missing})")
+
+
+def _atomic_write_text(path: str | Path, text: str) -> None:
+    """Encode first, then temp-file + replace (see graph.py rationale)."""
+    dest = Path(path)
+    payload = text.encode("utf-8")
+    fd, tmp_name = tempfile.mkstemp(dir=dest.parent, prefix=f".{dest.name}.", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(payload)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(tmp_name, dest)
+    except BaseException:
+        Path(tmp_name).unlink(missing_ok=True)
+        raise
 
 
 def _unique_pairs(pairs: list[tuple[str, object]]) -> dict[str, object]:
@@ -234,11 +254,8 @@ class Notebook:
         return notebook
 
     def save(self, path: str | Path) -> None:
-        """Write this notebook to ``path`` as indented UTF-8 JSON."""
-        Path(path).write_text(
-            json.dumps(self.to_dict(), ensure_ascii=False, indent=2),
-            encoding="utf-8",
-        )
+        """Write this notebook to ``path`` as indented UTF-8 JSON (atomically)."""
+        _atomic_write_text(path, json.dumps(self.to_dict(), ensure_ascii=False, indent=2))
 
     @classmethod
     def load(cls, path: str | Path) -> Notebook:
@@ -247,7 +264,12 @@ class Notebook:
         Raises:
             ValueError: if the file does not contain valid notebook JSON.
         """
-        data = json.loads(Path(path).read_text(encoding="utf-8"), object_pairs_hook=_unique_pairs)
+        try:
+            data = json.loads(
+                Path(path).read_text(encoding="utf-8"), object_pairs_hook=_unique_pairs
+            )
+        except RecursionError as exc:
+            raise ValueError("notebook JSON is nested too deeply") from exc
         if not isinstance(data, dict):
             raise ValueError(f"Invalid notebook file (expected object): {data!r}")
         return cls.from_dict(data)

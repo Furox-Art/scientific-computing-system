@@ -63,7 +63,7 @@ The package installs 13 subcommands, including:
 |---|---|
 | `cds --help` | Full command list |
 | `cds info` / `cds version` | Version, module status, health summary |
-| `cds modules` | Curated 35-entry module catalog |
+| `cds modules` | Exhaustive 35-entry module catalog |
 | `cds constants` | Physical constants table |
 | `cds calc <formula>` | Quick physics calculation (`ke`, `gravity`, `wave`, `gas`) |
 | `cds stats <numbers>` | Descriptive statistics |
@@ -91,8 +91,8 @@ The package installs 13 subcommands, including:
 
 - State units, assumptions, and numerical tolerances explicitly.
 - Treat `cds.ml` and `cds.nlp` as educational implementations, not production ML.
-- `cds modules` omits nine modules from the full catalog; consult the API
-  reference or `src/cds/` for the authoritative list.
+- `cds modules` prints the full 35-module feature catalog; consult the API
+  reference or `src/cds/` for per-module detail.
 - CI passing does not prove scientific correctness. Validate important results
   with an independent method or dataset and report the measured environment.
 - For large arrays or heavy linear algebra, use the NumPy build

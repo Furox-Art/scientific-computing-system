@@ -77,7 +77,10 @@ class HypothesisEvaluator:
     def __init__(self, alpha: float = 0.05):
         if isinstance(alpha, bool) or not isinstance(alpha, (int, float)):
             raise ValueError("alpha must be a finite number in the open interval (0, 1)")
-        normalized = float(alpha)
+        try:
+            normalized = float(alpha)
+        except OverflowError:
+            raise ValueError("alpha must be a finite number in the open interval (0, 1)") from None
         if not math.isfinite(normalized) or not 0.0 < normalized < 1.0:
             raise ValueError("alpha must be a finite number in the open interval (0, 1)")
         self.alpha = normalized

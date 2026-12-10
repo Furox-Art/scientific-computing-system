@@ -35,17 +35,23 @@ def linear_regression(x: list[float], y: list[float]) -> RegressionResult:
     mx = mean(x)
     my = mean(y)
 
-    num = sum((xi - mx) * (yi - my) for xi, yi in zip(x, y))
-    den = sum((xi - mx) ** 2 for xi in x)
-    if den == 0:
+    dx = [xi - mx for xi in x]
+    dy = [yi - my for yi in y]
+    sx = max((abs(v) for v in dx), default=0.0)
+    sy = max((abs(v) for v in dy), default=0.0)
+    if sx == 0.0:
         raise ValueError("all x values are identical")
+    num = sum((a / sx) * (b / sy) for a, b in zip(dx, dy)) if sy > 0 else 0.0
+    den = sum((a / sx) ** 2 for a in dx)
 
-    slope = num / den
+    slope = (num / den) * (sy / sx) if sy > 0 else 0.0
     intercept = my - slope * mx
 
-    # r-squared
-    ss_res = sum((yi - (slope * xi + intercept)) ** 2 for xi, yi in zip(x, y))
-    ss_tot = sum((yi - my) ** 2 for yi in y)
+    # r-squared (scaled by sy: raw squares overflow at extreme scales)
+    ss_res = (
+        sum(((yi - (slope * xi + intercept)) / sy) ** 2 for xi, yi in zip(x, y)) if sy > 0 else 0.0
+    )
+    ss_tot = sum((v / sy) ** 2 for v in dy) if sy > 0 else 0.0
     r_sq = 1 - ss_res / ss_tot if ss_tot > 0 else 0.0
 
     return RegressionResult(slope=slope, intercept=intercept, r_squared=r_sq)

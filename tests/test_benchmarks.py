@@ -69,8 +69,27 @@ class TestBenchmarkStructure:
         clobbered by a test run.
         """
         mod = import_module("benchmarks.run_benchmarks")
-        monkeypatch.setattr(mod, "_bench", lambda _func, number=1, repeat=1: 0.0)
+        bench_calls: list[object] = []
+
+        def fake_bench(_func, number=1, repeat=1):  # type: ignore[no-untyped-def]
+            bench_calls.append(_func)
+            return 12.5
+
+        monkeypatch.setattr(mod, "_bench", fake_bench)
         mod.run_all(output_dir=tmp_path, json_dir=tmp_path)
+        assert bench_calls, "run_all must time benchmarks through _bench"
+        results = json.loads((tmp_path / "results.json").read_text(encoding="utf-8"))
+
+        def _numbers(node: object) -> list[float]:
+            if isinstance(node, float):
+                return [node]
+            if isinstance(node, dict):
+                return [x for v in node.values() for x in _numbers(v)]
+            if isinstance(node, list):
+                return [x for v in node for x in _numbers(v)]
+            return []
+
+        assert 12.5 in _numbers(results)
         report = (tmp_path / "docs" / "benchmarks.md").read_text(encoding="utf-8")
         assert "# CDS Performance Report" in report
         assert "Signal Processing" in report

@@ -24,6 +24,13 @@ __all__ = [
 ]
 
 
+def _isfinite(value: object) -> bool:
+    try:
+        return math.isfinite(value)  # type: ignore[arg-type]
+    except (OverflowError, TypeError):
+        return False
+
+
 def _validate_base(base: float) -> None:
     """Validate that ``base`` is positive and not equal to 1.
 
@@ -48,9 +55,7 @@ def _validate_distribution(probabilities: list[float]) -> None:
     if not probabilities:
         raise ValueError("probabilities must be non-empty")
     for p in probabilities:
-        if p < 0:
-            raise ValueError("probabilities must be non-negative and sum to 1")
-        if not math.isfinite(p):
+        if not _isfinite(p) or p < 0:
             raise ValueError("probabilities must be non-negative and sum to 1")
     if not math.isclose(sum(probabilities), 1.0, abs_tol=1e-9):
         raise ValueError("probabilities must be non-negative and sum to 1")
@@ -75,7 +80,7 @@ def _validate_joint(joint: list[list[float]]) -> None:
     flat: list[float] = []
     for row in joint:
         for v in row:
-            if v < 0 or not math.isfinite(v):
+            if not _isfinite(v) or v < 0:
                 raise ValueError("joint probabilities must be non-negative and sum to 1")
             flat.append(v)
     if not math.isclose(sum(flat), 1.0, abs_tol=1e-9):
@@ -274,6 +279,7 @@ def mutual_information(joint: list[list[float]], base: float = 2.0) -> float:
                 continue
             p_x = row_sums[i]
             p_y = col_sums[j]
-            # p_x and p_y are >0 whenever p_xy>0 (marginals dominate the cell)
-            mi += p_xy * math.log(p_xy / (p_x * p_y)) / log_base
+            # p_x and p_y are >0 whenever p_xy>0 (marginals dominate the cell).
+            # Log-space ratio: p_x * p_y underflows to 0 for tiny joints.
+            mi += p_xy * (math.log(p_xy) - math.log(p_x) - math.log(p_y)) / log_base
     return mi

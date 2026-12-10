@@ -178,6 +178,8 @@ def test_auto_bounds_and_robust_loss_routes() -> None:
         max_iter=1000,
     )
     assert robust.optimizer == "nelder_mead"
+    # Absolute loss ignores the x=4 outlier; squared loss would pull a to ~9.1.
+    assert robust.parameters["a"] == pytest.approx(2.0, abs=1e-2)
     assert not robust.diagnostics.identifiable
     assert robust.diagnostics.standard_errors is None
     assert robust.diagnostics.confidence_intervals is None

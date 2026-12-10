@@ -114,10 +114,16 @@ class DataGroup:
 
     def mean(self, numeric_col: str) -> dict[Scalar, float]:
         """Calculate the mean of a numeric column for each group."""
+        if self.groups and not any(
+            numeric_col in row for rows in self.groups.values() for row in rows
+        ):
+            raise ValueError(f"Column '{numeric_col}' not found.")
         result: dict[Scalar, float] = {}
         for key, rows in self.groups.items():
             values: list[float] = [
-                float(v) for row in rows if isinstance((v := row.get(numeric_col)), (int, float))
+                float(v)
+                for row in rows
+                if isinstance((v := row.get(numeric_col)), (int, float)) and not isinstance(v, bool)
             ]
             if values:
                 result[key] = sum(values) / len(values)

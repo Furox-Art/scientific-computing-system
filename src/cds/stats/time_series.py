@@ -169,10 +169,13 @@ def autocorrelation(data: list[float], lag: int = 1) -> float:
         raise ValueError(f"lag must be < n (got lag={lag}, n={n})")
 
     m = mean(data)
-    den = sum((x - m) ** 2 for x in data)
-    if den <= NEAR_ZERO:
+    devs = [x - m for x in data]
+    scale = max((abs(v) for v in devs), default=0.0)
+    if scale == 0.0:
         return 0.0
-    num = sum((data[t] - m) * (data[t - lag] - m) for t in range(lag, n))
+    scaled = [v / scale for v in devs]
+    den = sum(v * v for v in scaled)
+    num = sum(scaled[t] * scaled[t - lag] for t in range(lag, n))
     r = num / den
     # Guard against tiny floating overshoot beyond [-1, 1].
     return max(-1.0, min(1.0, r))
@@ -361,10 +364,16 @@ def kpss_statistic(data: list[float], lags: int | None = None) -> StationarityRe
         # Schwert (1989) truncation-lag rule.
         lags = int(4.0 * (n / 100.0) ** 0.25)
         lags = max(1, lags)
+    if isinstance(lags, bool) or not isinstance(lags, int) or lags < 0 or lags >= n:
+        raise ValueError(f"lags must be an integer in [0, {n})")
 
-    # Level model: residual around the mean.
+    # Level model: residual around the mean (scaled: the statistic is
+    # scale-invariant, raw squares overflow/underflow at extreme scales).
     m = mean(data)
     residuals = [x - m for x in data]
+    scale = max((abs(v) for v in residuals), default=0.0)
+    if scale > 0.0:
+        residuals = [v / scale for v in residuals]
     cum = 0.0
     s = 0.0
     for r in residuals:
@@ -379,7 +388,7 @@ def kpss_statistic(data: list[float], lags: int | None = None) -> StationarityRe
             statistic=0.0, is_stationary=True, lags=lags, normal_tail_probability=1.0
         )
     gamma0 = sum(r * r for r in residuals) / n
-    if gamma0 <= NEAR_ZERO:
+    if gamma0 == 0.0:
         # Zero-variance (constant) series is trivially stationary.
         return StationarityResult(
             statistic=0.0, is_stationary=True, lags=lags, normal_tail_probability=1.0

@@ -81,7 +81,8 @@ class TestTwoSampleTTest:
             [10, 20, 30],
             equal_var=False,
         )
-        assert r.df != int(r.df) or r.df < 6
+        assert r.df == pytest.approx(2.0602182254496366, rel=1e-12)
+        assert r.p_value == pytest.approx(0.09643676553672528, rel=1e-9)
 
     def test_identical_groups_p_one(self) -> None:
         r = two_sample_ttest([1, 2, 3, 4], [1, 2, 3, 4])

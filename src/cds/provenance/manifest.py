@@ -67,18 +67,22 @@ def detect_git_sha() -> str | None:
     return value.lower() if result.returncode == 0 and _is_hex_sha(value) else None
 
 
-def _canonicalize(value: object) -> object:
+def _canonicalize(value: object, _depth: int = 0) -> object:
+    if _depth > 200:
+        raise ValueError("provenance value is nested too deeply (or cyclic)")
     if isinstance(value, Enum):
         return value.value
     if is_dataclass(value) and not isinstance(value, type):
-        return _canonicalize(asdict(value))
+        return _canonicalize(asdict(value), _depth + 1)
     if isinstance(value, dict):
         return {
-            (key if isinstance(key, str) else f"{type(key).__name__}:{key!r}"): _canonicalize(item)
+            (key if isinstance(key, str) else f"{type(key).__name__}:{key!r}"): _canonicalize(
+                item, _depth + 1
+            )
             for key, item in value.items()
         }
     if isinstance(value, (list, tuple)):
-        return [_canonicalize(item) for item in value]
+        return [_canonicalize(item, _depth + 1) for item in value]
     if value is None or isinstance(value, (str, int, float, bool)):
         return value
     raise TypeError(f"unsupported canonical provenance value: {type(value).__name__}")
@@ -258,7 +262,10 @@ class RunManifest:
     @classmethod
     def from_json(cls, payload: str) -> RunManifest:
         """Restore and revalidate a manifest from ``to_json`` output."""
-        raw = json.loads(payload, object_pairs_hook=_unique_pairs)
+        try:
+            raw = json.loads(payload, object_pairs_hook=_unique_pairs)
+        except RecursionError as exc:
+            raise ValueError("manifest JSON is nested too deeply") from exc
         if not isinstance(raw, dict):
             raise ValueError("manifest JSON must be an object")
         obj = cast(dict[str, object], raw)
@@ -384,7 +391,13 @@ def load_checkpoint(
     When ``root`` is given, ``path`` is confined to it; see
     :meth:`RunManifest.record_environment_lock` for the confinement semantics.
     """
-    raw = json.loads(resolve_target(path, root).read_text(encoding="utf-8"))
+    try:
+        raw = json.loads(
+            resolve_target(path, root).read_text(encoding="utf-8"),
+            object_pairs_hook=_unique_pairs,
+        )
+    except RecursionError as exc:
+        raise ValueError("checkpoint JSON is nested too deeply") from exc
     if not isinstance(raw, dict):
         raise ValueError("checkpoint must contain a JSON object")
     obj = cast(dict[str, object], raw)

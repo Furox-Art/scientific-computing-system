@@ -95,8 +95,10 @@ def interp1d(x: list[float], y: list[float], kind: str = "linear") -> Callable[[
     def linear_at(query: float) -> float:
         _require_in_bounds(xs, query, "x")
         i = _locate(xs, query)
-        weight = (query - xs[i]) / (xs[i + 1] - xs[i])
-        return ys[i] + weight * (ys[i + 1] - ys[i])
+        # Scaled weight: xs[i+1]-xs[i] overflows for opposite-signed extremes.
+        scale = max(abs(query), abs(xs[i]), abs(xs[i + 1]), 1e-300)
+        weight = ((query / scale) - (xs[i] / scale)) / ((xs[i + 1] / scale) - (xs[i] / scale))
+        return ys[i] * (1.0 - weight) + ys[i + 1] * weight
 
     def nearest_at(query: float) -> float:
         _require_in_bounds(xs, query, "x")

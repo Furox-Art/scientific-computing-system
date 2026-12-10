@@ -36,6 +36,9 @@ def test_plot_series_basic() -> None:
 def test_plot_series_with_x() -> None:
     fig = plot_series([1.0, 4.0, 9.0], x=[1.0, 2.0, 3.0])
     assert fig is not None
+    (line,) = fig.axes[0].lines
+    assert [float(v) for v in line.get_xdata()] == [1.0, 2.0, 3.0]
+    assert [float(v) for v in line.get_ydata()] == [1.0, 4.0, 9.0]
 
 
 def test_plot_series_empty_raises() -> None:

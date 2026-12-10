@@ -41,7 +41,9 @@ References:
 from __future__ import annotations
 
 import json
+import os
 import re
+import tempfile
 from collections import Counter
 from collections.abc import Iterable
 from dataclasses import dataclass, field
@@ -53,6 +55,22 @@ def _require_keys(data: dict[str, object], keys: Iterable[str], what: str) -> No
     missing = [key for key in keys if key not in data]
     if missing:
         raise ValueError(f"Invalid {what} (missing keys: {missing})")
+
+
+def _atomic_write_text(path: str | Path, text: str) -> None:
+    """Encode first, then temp-file + replace (see knowledge/graph.py)."""
+    dest = Path(path)
+    payload = text.encode("utf-8")
+    fd, tmp_name = tempfile.mkstemp(dir=dest.parent, prefix=f".{dest.name}.", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(payload)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(tmp_name, dest)
+    except BaseException:
+        Path(tmp_name).unlink(missing_ok=True)
+        raise
 
 
 def _unique_pairs(pairs: list[tuple[str, object]]) -> dict[str, object]:
@@ -167,6 +185,8 @@ class BPEMerge:
             ValueError: if ``data`` is missing keys, has the wrong types,
                 or the ``pair`` does not contain exactly two strings.
         """
+        if not isinstance(data, dict):
+            raise ValueError(f"Invalid BPE merge (expected object): {data!r}")
         pair_raw = data.get("pair")
         if not isinstance(pair_raw, list) or len(pair_raw) != 2:
             raise ValueError(f"Invalid pair in BPE merge: {pair_raw!r}")
@@ -205,7 +225,18 @@ class BPETokenizer:
     eow: str = _END_OF_WORD
 
     def __post_init__(self) -> None:
-        """Build and cache the inverse (id → token) vocabulary for fast decoding."""
+        """Validate the vocabulary and build the inverse (id → token) map."""
+        if not isinstance(self.eow, str):
+            raise ValueError(f"eow must be a string: {self.eow!r}")
+        seen_ids: set[int] = set()
+        for token, idx in self.vocab.items():
+            if not isinstance(token, str):
+                raise ValueError(f"vocab keys must be strings: {token!r}")
+            if not isinstance(idx, int) or isinstance(idx, bool) or idx < 0:
+                raise ValueError(f"vocab ids must be non-negative ints: {idx!r}")
+            if idx in seen_ids:
+                raise ValueError(f"duplicate vocab id: {idx}")
+            seen_ids.add(idx)
         # Build the inverse vocabulary. We keep it cached so decode() is
         # O(N) rather than O(N log V).
         self._id_to_token: dict[int, str] = {i: t for t, i in self.vocab.items()}
@@ -353,12 +384,17 @@ class BPETokenizer:
             "merges": [m.to_dict() for m in self.merges],
             "eow": self.eow,
         }
-        Path(path).write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+        _atomic_write_text(path, json.dumps(payload, ensure_ascii=False, indent=2))
 
     @classmethod
     def load(cls, path: str | Path) -> BPETokenizer:
         """Load a tokenizer previously saved with :meth:`save`."""
-        data = json.loads(Path(path).read_text(encoding="utf-8"), object_pairs_hook=_unique_pairs)
+        try:
+            data = json.loads(
+                Path(path).read_text(encoding="utf-8"), object_pairs_hook=_unique_pairs
+            )
+        except RecursionError as exc:
+            raise ValueError("tokenizer JSON is nested too deeply") from exc
         if not isinstance(data, dict):
             raise ValueError(f"Invalid tokenizer file (expected object): {data!r}")
         vocab_raw = data.get("vocab")
@@ -372,10 +408,13 @@ class BPETokenizer:
             if not isinstance(raw_merge, dict):
                 raise ValueError(f"Invalid merge entry: {raw_merge!r}")
             merges.append(BPEMerge.from_dict(raw_merge))
+        eow_raw = data.get("eow", _END_OF_WORD)
+        if not isinstance(eow_raw, str):
+            raise ValueError(f"Invalid eow in tokenizer file: {eow_raw!r}")
         return cls(
             vocab=dict(vocab_raw),
             merges=merges,
-            eow=str(data.get("eow", _END_OF_WORD)),
+            eow=eow_raw,
         )
 
 

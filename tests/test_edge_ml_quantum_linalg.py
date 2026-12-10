@@ -23,7 +23,6 @@ from cds.math_utils.linalg import (
 )
 from cds.ml.neural import Layer
 from cds.quantum.multi_qubit import QuantumRegister
-from cds.stats import _distributions as dist
 from cds.stats import hypothesis_tests as ht
 
 # ---------------------------------------------------------------------------
@@ -170,17 +169,27 @@ class TestPowerIterationOverflowExcept:
 
 
 class TestGammaBetaFPMINClamps:
-    """Cover Numerical-Recipes _FPMIN underflow clamps."""
+    """Cover Numerical-Recipes FPMIN underflow clamps.
+
+    The live ``gcf``/``betacf`` implementations read
+    ``cds.math_utils.special.FPMIN`` (the ``_distributions._FPMIN`` alias is
+    a copy that nothing reads), so the patch must target that module and
+    the clamped results are pinned exactly.
+    """
 
     def test_gcf_fpmin_clamps_fire(self) -> None:
-        with mock.patch.object(dist, "_FPMIN", 1.0):
+        from cds.math_utils import special
+
+        with mock.patch.object(special, "FPMIN", 1.0):
             value = ht._gcf(2.0, 10.0)
-        assert math.isfinite(value) and value >= 0.0
+        assert value == pytest.approx(0.0005447991571498184, rel=1e-12)
 
     def test_betacf_fpmin_clamps_fire(self) -> None:
-        with mock.patch.object(dist, "_FPMIN", 1.0):
+        from cds.math_utils import special
+
+        with mock.patch.object(special, "FPMIN", 1.0):
             value = ht._betacf(2.0, 3.0, 0.5)
-        assert math.isfinite(value)
+        assert value == pytest.approx(1.0, rel=1e-12)
 
     def test_gcf_default_behavior_unchanged(self) -> None:
         value = ht._gcf(2.0, 10.0)

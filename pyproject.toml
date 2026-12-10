@@ -226,7 +226,9 @@ only-include = [
 # monotonic version bump whenever package-affecting source changes occur.
 #
 # Release checklist:
-#   1. Bump all three version metadata sources together
+#   1. Bump all eight locked version surfaces together (see
+#      scripts/check_version_lockstep.py: pyproject, package.json, codemeta,
+#      _version x2, CITATION x2, SKILL, CHANGELOG heading)
 #   2. Commit, push, and wait for CI + Installed CLI Smoke to be green
 #   3. Merge the verified version bump to `main`; release.yml builds the wheel
 #      from a hash-locked, non-isolated build toolchain
@@ -257,6 +259,7 @@ python_files = "test_*.py"
 # code. `pythonpath` is prepended to `sys.path` ahead of site-packages.
 pythonpath = ["src"]
 addopts = ["--strict-markers", "--strict-config"]
+xfail_strict = true
 
 [tool.coverage.run]
 source = ["src/cds"]

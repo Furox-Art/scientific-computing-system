@@ -7,6 +7,15 @@ import random
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
+from cds.core._numeric import finite_number
+
+
+def _finite_value(value: object, name: str, message: str | None = None) -> float:
+    try:
+        return finite_number(value, name)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(message or f"{name} must be finite") from exc
+
 
 @dataclass(frozen=True)
 class UncertainValue:
@@ -16,10 +25,15 @@ class UncertainValue:
     standard_uncertainty: float
 
     def __post_init__(self) -> None:
-        if not math.isfinite(self.value):
-            raise ValueError("value must be finite")
-        if not math.isfinite(self.standard_uncertainty) or self.standard_uncertainty < 0:
+        object.__setattr__(self, "value", _finite_value(self.value, "value"))
+        su = _finite_value(
+            self.standard_uncertainty,
+            "standard_uncertainty",
+            "standard_uncertainty must be finite and non-negative",
+        )
+        if su < 0:
             raise ValueError("standard_uncertainty must be finite and non-negative")
+        object.__setattr__(self, "standard_uncertainty", su)
 
 
 @dataclass(frozen=True)
@@ -50,7 +64,9 @@ class MonteCarloResult:
 def _validate_means(means: Sequence[float]) -> tuple[float, ...]:
     if not means:
         raise ValueError("means must not be empty")
-    values = tuple(float(value) for value in means)
+    values = tuple(
+        _finite_value(value, "mean", "means must contain only finite values") for value in means
+    )
     if any(not math.isfinite(value) for value in values):
         raise ValueError("means must contain only finite values")
     return values
@@ -70,7 +86,14 @@ def _covariance_matrix(
         else:
             if len(standard_uncertainties) != size:
                 raise ValueError("standard_uncertainties must match the number of means")
-            uncertainties = tuple(float(value) for value in standard_uncertainties)
+            uncertainties = tuple(
+                _finite_value(
+                    value,
+                    "standard_uncertainty",
+                    "standard_uncertainties must be finite and non-negative",
+                )
+                for value in standard_uncertainties
+            )
             if any(not math.isfinite(value) or value < 0 for value in uncertainties):
                 raise ValueError("standard_uncertainties must be finite and non-negative")
         return tuple(
@@ -80,7 +103,13 @@ def _covariance_matrix(
 
     if len(covariance) != size or any(len(row) != size for row in covariance):
         raise ValueError("covariance must be a square matrix matching the number of means")
-    matrix = tuple(tuple(float(value) for value in row) for row in covariance)
+    matrix = tuple(
+        tuple(
+            _finite_value(value, "covariance", "covariance must contain only finite values")
+            for value in row
+        )
+        for row in covariance
+    )
     if any(not math.isfinite(value) for row in matrix for value in row):
         raise ValueError("covariance must contain only finite values")
     for row in range(size):

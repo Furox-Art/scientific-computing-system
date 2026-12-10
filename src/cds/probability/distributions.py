@@ -52,10 +52,16 @@ def gaussian_pdf(x: float, mu: float = 0.0, sigma: float = 1.0) -> float:
     Raises:
         ValueError: if sigma <= 0
     """
+    x = finite_number(x, "x")
+    mu = finite_number(mu, "mu")
+    sigma = finite_number(sigma, "sigma")
     if sigma <= 0:
         raise ValueError("sigma must be positive")
+    z = (x - mu) / sigma
+    exponent = -0.5 * z * z
+    if exponent < _LOG_UNDERFLOW_LIMIT:
+        return 0.0
     coeff = 1 / (sigma * math.sqrt(2 * math.pi))
-    exponent = -0.5 * ((x - mu) / sigma) ** 2
     return coeff * math.exp(exponent)
 
 
@@ -74,10 +80,15 @@ def uniform_pdf(
     Raises:
         ValueError: if a >= b
     """
+    x = finite_number(x, "x")
+    a = finite_number(a, "a")
+    b = finite_number(b, "b")
     if a >= b:
         raise ValueError("a must be less than b")
     if a <= x <= b:
-        return 1 / (b - a)
+        # Scaled reciprocal: b - a overflows when a=-1e308, b=1e308.
+        scale = max(abs(a), abs(b))
+        return (1.0 / (b / scale - a / scale)) / scale
     return 0.0
 
 
@@ -217,7 +228,8 @@ def uniform_cdf(x: float, a: float = 0.0, b: float = 1.0) -> float:
         return 0.0
     if x >= b:
         return 1.0
-    return (x - a) / (b - a)
+    scale = max(abs(a), abs(b), abs(x), 1e-300)
+    return ((x / scale) - (a / scale)) / ((b / scale) - (a / scale))
 
 
 def exponential_cdf(x: float, lam: float = 1.0) -> float:
@@ -228,7 +240,7 @@ def exponential_cdf(x: float, lam: float = 1.0) -> float:
         raise ValueError("lambda must be positive")
     if x < 0:
         return 0.0
-    return 1.0 - math.exp(-lam * x)
+    return -math.expm1(-lam * x)
 
 
 def uniform_sample(

@@ -10,6 +10,8 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass
 
+from cds.core._numeric import finite_number
+
 Label = str | int
 
 
@@ -53,10 +55,7 @@ def confusion_matrix(y_true: Sequence[Label], y_pred: Sequence[Label]) -> Confus
         ValueError: if the sequences are empty or misaligned.
     """
     _check_pair(y_true, y_pred)
-    labels: list[Label] = []
-    for label in [*y_true, *y_pred]:
-        if label not in labels:
-            labels.append(label)
+    labels: list[Label] = list(dict.fromkeys([*y_true, *y_pred]))
     index = {label: i for i, label in enumerate(labels)}
     matrix = [[0] * len(labels) for _ in labels]
     for t, p in zip(y_true, y_pred):
@@ -98,13 +97,23 @@ def _per_label_prf(
     labels: Sequence[Label],
 ) -> dict[Label, Prf]:
     """Compute the P/R/F1 triple for each requested label."""
+    tp: dict[Label, int] = dict.fromkeys(labels, 0)
+    fp: dict[Label, int] = dict.fromkeys(labels, 0)
+    fn: dict[Label, int] = dict.fromkeys(labels, 0)
+    for t, p in zip(y_true, y_pred):
+        if t == p:
+            if t in tp:
+                tp[t] += 1
+        else:
+            if t in fn:
+                fn[t] += 1
+            if p in fp:
+                fp[p] += 1
     result: dict[Label, Prf] = {}
     for label in labels:
-        tp = sum(1 for t, p in zip(y_true, y_pred) if t == label and p == label)
-        fp = sum(1 for t, p in zip(y_true, y_pred) if t != label and p == label)
-        fn = sum(1 for t, p in zip(y_true, y_pred) if t == label and p != label)
-        precision = tp / (tp + fp) if tp + fp > 0 else 0.0
-        recall = tp / (tp + fn) if tp + fn > 0 else 0.0
+        tpc, fpc, fnc = tp[label], fp[label], fn[label]
+        precision = tpc / (tpc + fpc) if tpc + fpc > 0 else 0.0
+        recall = tpc / (tpc + fnc) if tpc + fnc > 0 else 0.0
         f1 = 2.0 * precision * recall / (precision + recall) if precision + recall > 0 else 0.0
         result[label] = Prf(precision=precision, recall=recall, f1=f1)
     return result
@@ -175,8 +184,15 @@ def r2_score(y_true: Sequence[float], y_pred: Sequence[float]) -> float:
     """
     _check_pair(y_true, y_pred)
     mean = sum(y_true) / len(y_true)
-    ss_res = sum((t - p) ** 2 for t, p in zip(y_true, y_pred))
-    ss_tot = sum((t - mean) ** 2 for t in y_true)
+    # Scale residuals/targets by their max magnitude before squaring so
+    # extreme scales (1e308 perfect fit) do not overflow.
+    scale = max(
+        [abs(t - p) for t, p in zip(y_true, y_pred)] + [abs(t - mean) for t in y_true] + [0.0]
+    )
+    if scale == 0.0:
+        return 1.0
+    ss_res = sum(((t - p) / scale) ** 2 for t, p in zip(y_true, y_pred))
+    ss_tot = sum(((t - mean) / scale) ** 2 for t in y_true)
     if ss_tot == 0.0:
         return 1.0 if ss_res == 0.0 else 0.0
     return 1.0 - ss_res / ss_tot
@@ -202,10 +218,13 @@ def roc_auc(y_true: Sequence[Label], scores: Sequence[float]) -> float:
         ValueError: if inputs are empty, misaligned, or labels are not binary.
     """
     _check_pair(y_true, scores)
-    first = y_true[0]
-    if all(t == first for t in y_true):
+    for score in scores:
+        finite_number(score, "score")
+    distinct = list(dict.fromkeys(y_true))
+    if len(distinct) != 2:
         raise ValueError("y_true must contain exactly two distinct labels")
-    positive = next(t for t in y_true if t != first)
+    first = distinct[0]
+    positive = distinct[1]
     negatives = sum(1 for t in y_true if t == first)
     positives = len(y_true) - negatives
 

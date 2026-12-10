@@ -21,20 +21,40 @@ import pytest
 
 from cds.core.models import Domain, Hypothesis, HypothesisStatus
 
+_collected: dict[str, int] = {"skipped": 0, "xfailed": 0}
+
+
+def pytest_runtest_logreport(report: pytest.TestReport) -> None:
+    """Count skipped/xfailed reports directly (reporter-independent)."""
+    if report.skipped:
+        if getattr(report, "wasxfail", None):
+            _collected["xfailed"] += 1
+        else:
+            _collected["skipped"] += 1
+
 
 @pytest.hookimpl(trylast=True)
 def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
-    """Make skipped tests a failing result, including collection-time skips.
+    """Make skipped/xfailed tests a failing result.
 
     A passing suite must execute every collected test. Missing optional
-    backends are a provisioning failure, not proof that tests passed.
+    backends are a provisioning failure, not proof that tests passed, and
+    an xfail mark must not launder a failing test into a green run either.
+    The count comes from this module's own report collection, so the gate
+    holds even when no terminal reporter is installed.
     """
     terminal = session.config.pluginmanager.get_plugin("terminalreporter")
-    if terminal is None:
-        return
-    skipped = terminal.stats.get("skipped", ())
-    if skipped:
-        terminal.write_sep("!", f"QUALITY GATE FAILED: {len(skipped)} skipped test(s)")
+    skipped = _collected["skipped"]
+    xfailed = _collected["xfailed"]
+    if terminal is not None:
+        skipped = max(skipped, len(terminal.stats.get("skipped", ())))
+        xfailed = max(xfailed, len(terminal.stats.get("xfailed", ())))
+    if skipped or xfailed:
+        message = f"QUALITY GATE FAILED: {skipped} skipped, {xfailed} xfailed test(s)"
+        if terminal is not None:
+            terminal.write_sep("!", message)
+        else:
+            print(message)
         session.exitstatus = pytest.ExitCode.TESTS_FAILED
 
 

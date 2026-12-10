@@ -153,18 +153,15 @@ class VotingClassifier:
     # ------------------------------------------------------------------ #
 
     def _majority_vote(self, x: list[float]) -> Label:
-        """Most-voted label; ties keep the earliest-encountered leader."""
+        """Most-voted label; ties keep the earliest-encountered label."""
         counts: dict[Label, int] = {}
-        best_label: Label = ""
-        best_count = 0
+        order: list[Label] = []
         for _, model in self._estimators:
             label = model.predict(x)
-            count = counts.get(label, 0) + 1
-            counts[label] = count
-            if count > best_count:
-                best_count = count
-                best_label = label
-        return best_label
+            if label not in counts:
+                order.append(label)
+            counts[label] = counts.get(label, 0) + 1
+        return max(order, key=lambda label: counts[label])
 
     def _weighted_argmax(self, x: list[float]) -> Label:
         """Argmax of summed member probabilities; ties → earliest label."""

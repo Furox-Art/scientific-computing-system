@@ -277,8 +277,14 @@ def iter_csv_batches(
         reader = csv.DictReader(handle, delimiter=delimiter)
         if reader.fieldnames is None:
             return
+        if len(set(reader.fieldnames)) != len(reader.fieldnames):
+            raise ValueError("CSV header contains duplicate column names")
         batch: list[dict[str, str]] = []
         for row in reader:
+            if None in row:
+                raise ValueError("ragged CSV row: more fields than the header")
+            if any(value is None for value in row.values()):
+                raise ValueError("ragged CSV row: fewer fields than the header")
             batch.append(dict(row))
             if len(batch) == batch_size:
                 yield batch

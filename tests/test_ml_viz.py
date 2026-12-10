@@ -35,7 +35,12 @@ def test_mlp_train_simple() -> None:
     net.train(X, y, epochs=10, lr=0.5)
     final_loss = get_loss()
 
-    assert final_loss < initial_loss or abs(final_loss - initial_loss) < 1e-5
+    # Training must actually learn: a no-op train() leaves the loss
+    # unchanged and fails both bounds below.
+    assert final_loss < initial_loss - 0.1
+    assert final_loss < 0.01
+    assert net.predict([1.0, 0.0])[0] > 0.9
+    assert net.predict([0.0, 1.0])[0] < 0.1
 
 
 def test_viz_bar_basic() -> None:

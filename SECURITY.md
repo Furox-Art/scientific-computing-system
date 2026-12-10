@@ -25,6 +25,8 @@ You may also contact the maintainer directly. Reports should include the affecte
 
 It is also published to npm as `scientific-computing-system`, but that package is a **Node launcher shim only** — it contains no Python, resolves an interpreter (`python`/`python3`/`py`), and runs `python -m cds`. npm users must install the Python distribution so that `python -m cds` resolves; the launcher never looks for a `cds` console script on `PATH`. The two registries carry **different provenance guarantees**; see [Distribution channels and provenance](#distribution-channels-and-provenance).
 
+Shipped entry points in scope also include the optional Streamlit dashboard (`cds dashboard`, force-included in the wheel and launched via `python -m streamlit run`), the optional matplotlib plot path (`cds plot --file`), and the workflow/orchestrator gates whose verdicts conclude research runs.
+
 ### In Scope
 
 | Threat | Mitigation |
@@ -131,7 +133,10 @@ repository's publish workflows mints an attestation on each channel:
   published files of 2.2.1–2.2.6, 2.2.8, 2.2.11, 2.2.12 and 2.2.13 on 2026-10-22;
   2.2.7 returns 404 for both its wheel and sdist. Re-checked on 2026-10-30:
   2.2.14, 2.2.15 and 2.2.17 through 2.2.21 all return 200 for both files, and
-  2.2.16 was never published. Re-checked on 2026-12-09: 2.2.30, the current release, is published on PyPI and npm, and npm serves attestations for it; the per-version history in this section is as recorded on 2026-10-30.
+  2.2.16 was never published. Re-checked through 2.2.30 (see README): PyPI
+  provenance verified for 2.2.17 through 2.2.30 as well; npm's attested
+  2.2.x line is 2.2.3�?"2.2.6, 2.2.12�?"2.2.15 and 2.2.17�?"2.2.30 (npm has no
+  2.2.7/2.2.8/2.2.11/2.2.16 at all).
 - **npm** — Trusted Publisher: owner `Furox-Art`, repository
   `scientific-computing-system`, workflow `npm-publish.yml`, environment `npm`.
   Registered before 2.2.3, which is the first npm release published through it
@@ -161,15 +166,17 @@ repository's publish workflows mints an attestation on each channel:
   differently — `401`, or `ENEEDAUTH` — so `E404` on a PUT for a package that is
   known to exist means the registration, not the version.
 
-**Practical consequence:** install 2.2.3 or newer from either channel and verify
-its attestation bundle — PEP 740 on PyPI (per-file endpoint), the npm publish and
+**Practical consequence:** install a version that carries an attestation on
+your channel (not every 2.2.3-or-newer version qualifies: PyPI 2.2.7 returns
+404 and npm has no 2.2.7/2.2.8/2.2.11/2.2.16) and verify its attestation
+bundle — PEP 740 on PyPI (per-file endpoint), the npm publish and
 SLSA provenance bundles on npm. For a pinned older version the npm channel only
 offers `dist.integrity`, which is an integrity pin and not proof of origin; use
 PyPI's PEP 740 bundle there instead.
 
 ### Optional Backend Boundary
 
-Optional backends such as SciPy, statsmodels, scikit-learn, SymPy, Z3, h5py, and netCDF4 have their own parser, file-format, numerical, and security behavior. CDS does not make those libraries safe for adversarial input.
+Optional backends such as SciPy, statsmodels, scikit-learn, SymPy, Z3, h5py, netCDF4, Streamlit, matplotlib, and pandas have their own parser, file-format, numerical, and security behavior. CDS does not make those libraries safe for adversarial input. The Streamlit dashboard and matplotlib plot path are shipped entry points, not a sandbox boundary.
 
 In particular, `sympy_verify_identity()` passes caller-provided symbolic strings to SymPy's parser. Do not treat that adapter as a sandbox for hostile expressions. Likewise, HDF5/NetCDF files should be treated according to the security guidance of their respective backend libraries.
 
@@ -200,7 +207,7 @@ In particular, `sympy_verify_identity()` passes caller-provided symbolic strings
 
 ## Repository Security Controls
 
-CI includes strict type checking, Ruff lint/format checks, full test coverage gates, property-based tests, dependency auditing, CodeQL, and installed-wheel CLI smoke tests across supported operating systems.
+CI includes strict type checking, Ruff lint/format checks, full test coverage gates, property-based tests, fuzzing, dependency auditing and review, OpenSSF Scorecard, the determinism matrix, benchmarks, version-discipline and audit gates, the personal-data guard, a strict docs build, CodeQL, and installed-wheel CLI smoke tests across supported operating systems.
 
 These checks are only effective as merge controls when the default branch is protected by a branch rule/ruleset that requires the relevant status checks. Repository administrators should require the aggregate `CI` check, CodeQL, and Installed CLI Smoke before merges and disallow force-push/deletion of `main`.
 

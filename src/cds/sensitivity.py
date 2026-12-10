@@ -7,7 +7,19 @@ import random
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
+from cds.core._numeric import finite_number
+
 ScalarModel = Callable[[Sequence[float]], float]
+
+
+def _ff(value: object, name: str = "value", message: str | None = None) -> float:
+    """Finite-float coercion that refuses bool/str/huge-int as ValueError."""
+    try:
+        return finite_number(value, name)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(message or f"{name} must be finite") from exc
+
+
 VectorModel = Callable[[Sequence[float]], Sequence[float]]
 
 
@@ -81,21 +93,19 @@ def local_sensitivity(
     ``max(abs(p) * relative_step, absolute_step)``. Normalized sensitivity is
     ``(d output / d p) * p / output`` when the baseline output is non-zero.
     """
-    if (
-        not math.isfinite(relative_step)
-        or relative_step <= 0
-        or not math.isfinite(absolute_step)
-        or absolute_step <= 0
-    ):
+    try:
+        relative_step = _ff(relative_step, "relative_step")
+        absolute_step = _ff(absolute_step, "absolute_step")
+    except ValueError as exc:
+        raise ValueError("relative_step and absolute_step must be positive and finite") from exc
+    if relative_step <= 0 or absolute_step <= 0:
         raise ValueError("relative_step and absolute_step must be positive and finite")
 
-    baseline = tuple(float(value) for value in parameters)
-    if any(not math.isfinite(value) for value in baseline):
-        raise ValueError("parameters must contain only finite values")
-
-    output = float(model(baseline))
-    if not math.isfinite(output):
-        raise ValueError("model baseline output must be finite")
+    baseline = tuple(
+        _ff(value, "parameter", "parameters must contain only finite values")
+        for value in parameters
+    )
+    output = _ff(model(baseline), "baseline output")
 
     results: list[ParameterSensitivity] = []
     for index, parameter in enumerate(baseline):
@@ -104,10 +114,8 @@ def local_sensitivity(
         upper = list(baseline)
         lower[index] -= step
         upper[index] += step
-        lower_output = float(model(lower))
-        upper_output = float(model(upper))
-        if not (math.isfinite(lower_output) and math.isfinite(upper_output)):
-            raise ValueError(f"model perturbation output for parameter {index} must be finite")
+        lower_output = _ff(model(lower), "perturbation output")
+        upper_output = _ff(model(upper), "perturbation output")
         derivative = (upper_output - lower_output) / (2.0 * step)
         normalized = None if output == 0.0 else derivative * parameter / output
         results.append(
@@ -148,10 +156,8 @@ def global_sensitivity(
 
     normalized_bounds: list[tuple[float, float]] = []
     for lower, upper in bounds:
-        lower_value = float(lower)
-        upper_value = float(upper)
-        if not (math.isfinite(lower_value) and math.isfinite(upper_value)):
-            raise ValueError("sensitivity bounds must be finite")
+        lower_value = _ff(lower, "lower", "bounds must contain only finite values")
+        upper_value = _ff(upper, "upper", "bounds must contain only finite values")
         if lower_value >= upper_value:
             raise ValueError("each sensitivity bound must satisfy lower < upper")
         normalized_bounds.append((lower_value, upper_value))
@@ -162,10 +168,8 @@ def global_sensitivity(
 
     for _ in range(trajectories):
         baseline = [rng.uniform(lower, upper) for lower, upper in normalized_bounds]
-        base_output = float(model(baseline))
+        base_output = _ff(model(baseline), "model output")
         evaluations += 1
-        if not math.isfinite(base_output):
-            raise ValueError("model output must stay finite during global sensitivity analysis")
 
         for index, (lower, upper) in enumerate(normalized_bounds):
             step = (upper - lower) / (levels - 1)
@@ -173,12 +177,8 @@ def global_sensitivity(
             delta = direction * step
             perturbed = list(baseline)
             perturbed[index] += delta
-            perturbed_output = float(model(perturbed))
+            perturbed_output = _ff(model(perturbed), "perturbation output")
             evaluations += 1
-            if not math.isfinite(perturbed_output):
-                raise ValueError(
-                    f"model perturbation output for parameter {index} must stay finite"
-                )
             effects[index].append((perturbed_output - base_output) / delta)
 
     summaries: list[GlobalParameterSensitivity] = []
@@ -244,10 +244,8 @@ def _validated_bounds(bounds: Sequence[tuple[float, float]]) -> tuple[tuple[floa
         raise ValueError("bounds must contain at least one parameter interval")
     validated: list[tuple[float, float]] = []
     for lower, upper in bounds:
-        lo = float(lower)
-        hi = float(upper)
-        if not (math.isfinite(lo) and math.isfinite(hi)):
-            raise ValueError("bounds must contain only finite values")
+        lo = _ff(lower, "lower", "bounds must contain only finite values")
+        hi = _ff(upper, "upper", "bounds must contain only finite values")
         if lo >= hi:
             raise ValueError("each lower bound must be smaller than its upper bound")
         validated.append((lo, hi))
@@ -255,9 +253,9 @@ def _validated_bounds(bounds: Sequence[tuple[float, float]]) -> tuple[tuple[floa
 
 
 def _scalar_output(model: ScalarModel, parameters: Sequence[float]) -> float:
-    value = float(model(parameters))
-    if not math.isfinite(value):
-        raise ValueError("global sensitivity model outputs must be finite")
+    value = _ff(
+        model(parameters), "model output", "global sensitivity model outputs must be finite"
+    )
     return value
 
 
@@ -323,11 +321,9 @@ def variance_global_sensitivity(
 
 
 def _vector_output(model: VectorModel, parameters: Sequence[float]) -> tuple[float, ...]:
-    values = tuple(float(value) for value in model(parameters))
+    values = tuple(_ff(value, "outputs") for value in model(parameters))
     if not values:
         raise ValueError("identifiability model must return at least one output")
-    if any(not math.isfinite(value) for value in values):
-        raise ValueError("identifiability model outputs must be finite")
     return values
 
 
@@ -342,7 +338,7 @@ def _column_independence(
     basis: list[list[float]] = []
     independent: list[bool] = []
     for column in columns:
-        residual = [float(value) for value in column]
+        residual = [_ff(value, "residual") for value in column]
         for direction in basis:
             projection = sum(value * unit for value, unit in zip(residual, direction, strict=True))
             residual = [
@@ -369,11 +365,12 @@ def local_identifiability(
         raise ValueError("relative_step and absolute_step must be positive")
     if rank_tolerance <= 0:
         raise ValueError("rank_tolerance must be positive")
-    baseline = tuple(float(value) for value in parameters)
+    baseline = tuple(
+        _ff(value, "parameter", "parameters must contain only finite values")
+        for value in parameters
+    )
     if not baseline:
         raise ValueError("parameters must contain at least one value")
-    if any(not math.isfinite(value) for value in baseline):
-        raise ValueError("parameters must contain only finite values")
 
     baseline_output = _vector_output(model, baseline)
     columns: list[tuple[float, ...]] = []

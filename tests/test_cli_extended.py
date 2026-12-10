@@ -221,7 +221,8 @@ def test_cli_integrate(capsys: pytest.CaptureFixture[str]) -> None:
     rc = main(["integrate", "x2", "--a", "0", "--b", "1", "-n", "100"])
     out = capsys.readouterr().out
     assert rc == 0
-    assert "≈" in out or "0.33" in out
+    result = float(out.split("≈", 1)[1].split()[0])
+    assert result == pytest.approx(1.0 / 3.0, rel=1e-9)
 
 
 def test_cli_integrate_trap(capsys: pytest.CaptureFixture[str]) -> None:
@@ -230,7 +231,8 @@ def test_cli_integrate_trap(capsys: pytest.CaptureFixture[str]) -> None:
     rc = main(["integrate", "unit", "--a", "0", "--b", "2", "--method", "trap", "-n", "10"])
     assert rc == 0
     out = capsys.readouterr().out
-    assert "2" in out
+    result = float(out.split("≈", 1)[1].split()[0])
+    assert result == pytest.approx(2.0, rel=1e-12)
 
 
 def test_cli_integrate_bad_n(capsys: pytest.CaptureFixture[str]) -> None:

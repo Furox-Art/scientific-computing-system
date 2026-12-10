@@ -15,7 +15,7 @@ Thank you for your interest! CDS is an open-source computational science platfor
    - Create a feature branch (`git checkout -b feature/amazing-idea`)
    - Make focused changes with clear commit messages
    - Add or update tests where applicable
-   - Run `ruff check` and `pytest` before submitting
+   - Run `ruff check .`, `ruff format --check .`, `mypy`, `pytest` (plus `mkdocs build --strict` for docs changes) before submitting; the full CI gate list is under [Run the test suite](#run-the-test-suite)
    - Open a PR with a good description
 
 3. **Discussions**:
@@ -42,9 +42,11 @@ pre-commit install
 # Run tests (see the CI badge for the current count)
 pytest
 
-# Run linter
-ruff check src/ tests/
-ruff format --check src/ tests/
+# Run linter (CI scope is the whole repo), types, and the strict docs build
+ruff check .
+ruff format --check .
+mypy
+mkdocs build --strict
 
 # Try the CLI
 cds --help
@@ -69,6 +71,9 @@ the surface readable and the import cost low.
 ```
 src/cds/
 ├── __init__.py          # Top-level re-exports (cds.core, cds.stats, …)
+├── _paths.py            # Source-tree path resolution helpers
+├── _version.py          # Single version string (lockstep-checked)
+├── py.typed             # PEP 561 typing marker
 ├── __main__.py          # `python -m cds` entry point
 ├── cli/                # argparse CLI (cds <command>) — pure stdlib, no deps
 ├── core/                # Shared primitives: numeric helpers, models
@@ -137,8 +142,9 @@ prefer a frozen dataclass over a tuple.
 
 ### Tests
 
-Tests live in `tests/` (one `test_<module>.py` per module, plus `conftest.py`
-for shared fixtures). Run the full suite with `pytest`. Property-based tests use
+Tests live in `tests/` — roughly one `test_<module>.py` per module (some areas
+split into themed files such as `test_bayes_v2.py`), plus `conftest.py`
+for shared fixtures. Run the full suite with `pytest`. Property-based tests use
 [Hypothesis](https://hypothesis.readthedocs.io/) (see `tests/` for examples),
 prefer a property test over a hand-picked example when an invariant holds across
 the input domain.
@@ -229,13 +235,19 @@ CI does not enforce signed commits; this is a courtesy recommendation.
 
 ## Dependency Lockfile
 
-`requirements.lock` (production) and `requirements-dev.lock` (dev/test/docs) are committed to the repo. To regenerate after editing `pyproject.toml`:
+`requirements.lock` (production), `requirements-dev.lock` (dev/test/docs) and
+`requirements-build.lock` (hash-locked release build toolchain, installed in
+CI and shipped in the sdist) are committed to the repo. To regenerate after editing `pyproject.toml`:
 
 ```bash
 pip install pip-tools
 pip-compile pyproject.toml --output-file requirements.lock
 pip-compile pyproject.toml --extra dev --extra test --extra docs --output-file requirements-dev.lock
 ```
+
+`requirements-build.lock` is regenerated deliberately (see its header: it is
+the hash-locked Python 3.12 build/twine environment, installed with
+`--require-hashes` in CI and shipped in the sdist).
 
 ## Package Name
 
@@ -282,7 +294,7 @@ python examples/hypothesis_custom_generator.py
 - Add a runnable example in `examples/`
 - Update `docs/api.md` and README module table if needed
 - Add entry to CHANGELOG under Unreleased
-- Run `ruff check` and `pytest` before PR
+- Run `ruff check .`, `ruff format --check .`, `mypy`, and `pytest` before PR (CI also runs audit/version-discipline/property/fuzz/CodeQL/dependency-review/Scorecard/determinism/benchmarks/packaging/npm-contract/minimal-deps/ml-reference gates and the strict docs build)
 
 ## CLI and Hypothesis Contributions
 
