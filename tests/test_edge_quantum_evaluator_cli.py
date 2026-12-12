@@ -494,7 +494,7 @@ def test_cli_dashboard_missing_file(
 def test_cli_calc_unknown_formula(capsys: pytest.CaptureFixture[str]) -> None:
     rc = main(["calc", "unknown"])
     out = capsys.readouterr().out
-    assert rc == 0
+    assert rc == 1
     assert "Unknown formula" in out
 
 

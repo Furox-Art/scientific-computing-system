@@ -56,7 +56,7 @@ def test_public_modules_were_discovered() -> None:
         else:
             declared_total += len(declared)
     assert declared_total == 745
-    assert implicit_total == 898
+    assert implicit_total == 897
 
 
 @pytest.mark.parametrize("module_name", PUBLIC_MODULES)

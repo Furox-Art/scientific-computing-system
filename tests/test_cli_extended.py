@@ -132,7 +132,7 @@ def test_cli_calc_gas(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFix
 def test_cli_calc_invalid(capsys: pytest.CaptureFixture[str]) -> None:
     rc = main(["calc", "unknown"])
     out = capsys.readouterr().out
-    assert rc == 0
+    assert rc == 1
     assert "Unknown formula" in out
 
 

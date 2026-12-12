@@ -229,7 +229,7 @@ class SimpleOfflineGenerator:
             except ValueError:
                 domain = Domain.GENERAL_SCIENCE
 
-        ideas = self.templates.get(domain, self.templates[Domain.PHYSICS])[:n]
+        ideas = list(self.templates.get(domain, ()))[:n]
         if len(ideas) < n:
             # The built-in templates only cover a few domains. For any other
             # domain (or when more hypotheses are requested than templates

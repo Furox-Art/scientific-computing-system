@@ -369,6 +369,7 @@ def _cmd_calc(args: argparse.Namespace) -> int:
                     f"[red]Unknown formula '{args.formula}'. Options: ke, gravity, wave, gas[/]"
                 )
             )
+            return EXIT_ERROR
     except ValueError:
         _print(_render("[red]Error:[/] Input must be a valid number."))
         return EXIT_ERROR

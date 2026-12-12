@@ -100,7 +100,7 @@ def test_readme_export_count_matches_package() -> None:
     """The advertised export total must equal what the package actually exports."""
     functions, classes = _export_counts()
     total = functions + classes
-    expected = f"**{total} names** ({functions} functions, {classes} classes)"
+    expected = f"**{total} callables** ({functions} functions, {classes} classes"
     assert expected in _readme(), (
         f"README does not carry the verified export line {expected!r}; "
         f"package exports {functions} functions and {classes} classes"

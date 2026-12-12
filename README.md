@@ -75,7 +75,7 @@ and what to register to close the npm gap.
 
 `src/cds/` holds **34 subpackages** (including the `cds.cli` entry point) plus
 the top-level public modules `causal.py` and `sensitivity.py` — 35 public
-feature modules in all — exporting **507 names** (343 functions, 164 classes),
+feature modules in all — exporting **507 callables** (343 functions, 164 classes; 528 names in `__all__` including constants),
 all pure standard library.
 `tests/test_readme_surface.py` derives these numbers from the package, so they
 cannot drift silently.
@@ -108,15 +108,15 @@ cannot drift silently.
 The authoritative per-module list is the [API reference](https://furox-art.github.io/scientific-computing-system/api/).
 
 !!! note "`cds modules` is exhaustive"
-    `cds modules` prints 35 entries �?" the full public feature-module catalog,
+    `cds modules` prints 35 entries — the full public feature-module catalog,
     the same set as the area table above. Use the [API reference](https://furox-art.github.io/scientific-computing-system/api/)
     or `src/cds/` for per-module detail.
 
 ### Runnable examples and the dashboard
 
 - **[`examples/`](examples/)** — 35 runnable scripts and notebooks (32 `.py`, 3
-  `.ipynb`), each self-contained and dependency-free unless noted. Every tutorial
-  page in the docs has a matching example.
+  `.ipynb`), each self-contained and dependency-free unless noted. Examples
+  accompany the tutorial pages in the docs.
 - **[`dashboard/app.py`](dashboard/app.py)** — a Streamlit dashboard:
   `cds dashboard`, or `pip install "scientific-computing-system[dashboard]"`.
 
@@ -164,16 +164,16 @@ The package installs a `cds` command with 13 subcommands:
 | Command | Purpose |
 |---|---|
 | `cds --help` | Full command list |
-| `cds modules` | Curated module catalog (see the caveat above) |
-| `cds info` | Version, module status, health summary |
+| `cds modules` | Full module catalog (see the caveat above) |
+| `cds info` | Version, CI status, test and architecture summary |
 | `cds version` | Show the installed version |
 | `cds constants` | Table of physical constants |
-| `cds calc <formula>` | Quick physics calculation (`ke`, `gravity`, `wave`, `gas`) |
+| `cds calc <formula>` | Quick physics calculation (`ke`, `gravity`, `wave`, `gas`); interactive prompt when no formula is given |
 | `cds stats <numbers>` | Descriptive statistics for a comma-separated list |
 | `cds sample <dist>` | Draw samples (`uniform`, `gaussian`, `exponential`, `poisson`; `-n`, `--seed`, `--a`/`--b`, `--mu`/`--sigma`, `--lam`) |
 | `cds integrate <fn>` | Integrate a built-in function (`sin`, `cos`, `exp`, `x2`, `unit`) over `[a, b]` (`--a`/`--b`, `-n`, `--method {simpson,trap}`) |
-| `cds hypothesis <q>` | Generate scientific hypotheses for a question |
-| `cds prompt <question>` | Prompt text for a custom hypothesis generator |
+| `cds hypothesis <q>` | Generate scientific hypotheses for a question (`--domain`, `--num`, `--output`) |
+| `cds prompt <question>` | Prompt text for a custom hypothesis generator (`--show-prompt`, `--dry-run`) |
 | `cds benchmark` | Print how to run the built-in benchmarks |
 | `cds plot <numbers>` | ASCII plot, or PNG with `--file` when `[plot]` is installed (`--kind {series,hist,acf}`, `--title`) |
 | `cds dashboard` | Launch the Streamlit dashboard (needs `[dashboard]`) |
@@ -191,11 +191,19 @@ streaming it into `math.fsum`, avoiding overflow from an unscaled sum of large
 finite samples. This is not arbitrary-precision integration: grid arithmetic,
 scaled contributions and summation remain limited by floating-point range.
 
+**Exit codes:** `0` — the command completed and produced its output; `1` —
+the command was understood but could not be carried out (for example
+`cds calc <unknown-formula>`, an invalid number, or a missing dashboard
+script); `2` — the command line was rejected by the argument parser (unknown
+subcommand, missing required argument, or a bad `choices=` value such as
+`--method`); `3` — an optional extra is not installed (for example
+`cds plot --file` without `[plot]`, or `cds dashboard` without `[dashboard]`).
+
 ## Optional extras
 
 **Prerequisites:** Python 3.11-3.13 on Linux, Windows, or macOS for the tested matrix; the npm launcher needs Node >= 18.
 
-The core is zero-dependency. The `[all]` extra bundles every optional backend below; `dev`, `docs`, `test`, `property`, and `promo` are contributor-facing extras (see `pyproject.toml`). Everything below is opt-in:
+The core is zero-dependency. The `[all]` extra bundles the five optional backends below; `dev`, `docs`, `test`, `property`, and `promo` are contributor-facing extras (see `pyproject.toml`). Everything below is opt-in:
 
 ```bash
 pip install "scientific-computing-system[scientific]"  # NumPy, SciPy, statsmodels, scikit-learn, SymPy, Z3
@@ -237,7 +245,8 @@ Issues and PRs welcome; see [CONTRIBUTING.md](CONTRIBUTING.md) and
 ## Releasing
 
 Releases are automated; there is no manual upload step. A release starts when a
-version bump lands on `main` and CI passes.
+version bump lands on `main` and CI passes (if the tree version is not on PyPI
+yet, a self-healing release also triggers on that commit).
 
 - **PyPI — `release.yml` (`Release`)** is the single publish authority for PyPI
   and GitHub release metadata. It is triggered by `workflow_run` when the `CI`
