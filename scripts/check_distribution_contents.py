@@ -53,6 +53,7 @@ SDIST_ALLOWED_TOP_LEVEL = frozenset(
         "PKG-INFO",
         "README.md",
         "SECURITY.md",
+        "SKILL.md",
         "paper.bib",
         "paper.md",
         "benchmarks",
