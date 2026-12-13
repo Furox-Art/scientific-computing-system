@@ -105,7 +105,9 @@ def test_cli_stats_nan_and_huge_are_clean_errors(capsys: pytest.CaptureFixture[s
     assert _cmd_stats(Namespace(values="1e308,-1e308")) == EXIT_ERROR
 
 
-def test_cli_hypothesis_output_failure_is_clean(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+def test_cli_hypothesis_output_failure_is_clean(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     from argparse import Namespace
 
     from cds.cli._exit_codes import EXIT_ERROR

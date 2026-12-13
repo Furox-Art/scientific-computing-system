@@ -207,6 +207,10 @@ only-include = [
   # reads it from the repository root. Omitting it made the suite fail with
   # FileNotFoundError when run from an unpacked sdist.
   "codemeta.json",
+  # SKILL.md is a locked version surface (scripts/check_version_lockstep.py)
+  # and the lockstep tests read it from the repository root; omitting it made
+  # the suite fail with FileNotFoundError when run from an unpacked sdist.
+  "SKILL.md",
   "paper.md",
   "paper.bib",
   "pyproject.toml",
