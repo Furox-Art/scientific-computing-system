@@ -4,13 +4,14 @@ from __future__ import annotations
 
 import json
 import math
+from pathlib import Path
 
 import pytest
 
 from cds.validation import ValidationCheck, ValidationReport
 
 
-def test_validation_check_rejects_unknown_status_values():
+def test_validation_check_rejects_unknown_status_values() -> None:
     from cds.validation.report import CheckStatus
 
     # Plain strings for valid statuses are coerced to the enum (the old
@@ -27,7 +28,7 @@ def test_validation_check_rejects_unknown_status_values():
     assert ok.status is CheckStatus.PASS
 
 
-def test_validation_report_passed_is_not_fooled_by_string_fail():
+def test_validation_report_passed_is_not_fooled_by_string_fail() -> None:
     from cds.validation.report import CheckStatus
 
     rep = ValidationReport(checks=[ValidationCheck(name="c", status=CheckStatus.FAIL, message="m")])
@@ -35,7 +36,7 @@ def test_validation_report_passed_is_not_fooled_by_string_fail():
     assert len(rep.failures) == 1
 
 
-def test_gate_blocks_string_status_fail():
+def test_gate_blocks_string_status_fail() -> None:
     from cds.validation import ValidationReport
     from cds.workflow.gates import GatePolicy, GateStatus, evaluate_research_gate
     from cds.workflow.types import AnalysisPlan, AnalysisRequest, PlanStep, Recommendation
@@ -54,7 +55,7 @@ def test_gate_blocks_string_status_fail():
     assert decision.status is GateStatus.BLOCKED
 
 
-def test_load_checkpoint_rejects_duplicate_keys(tmp_path):
+def test_load_checkpoint_rejects_duplicate_keys(tmp_path: Path) -> None:
     from cds.provenance.manifest import RunManifest, load_checkpoint, save_checkpoint
 
     manifest = RunManifest(
@@ -76,7 +77,7 @@ def test_load_checkpoint_rejects_duplicate_keys(tmp_path):
         load_checkpoint(dest)
 
 
-def test_load_checkpoint_deep_json_is_value_error(tmp_path):
+def test_load_checkpoint_deep_json_is_value_error(tmp_path: Path) -> None:
     from cds.provenance.manifest import load_checkpoint
 
     dest = tmp_path / "deep.json"
@@ -85,7 +86,7 @@ def test_load_checkpoint_deep_json_is_value_error(tmp_path):
         load_checkpoint(dest)
 
 
-def test_check_finite_huge_int_fails_instead_of_overflow():
+def test_check_finite_huge_int_fails_instead_of_overflow() -> None:
     from cds.validation.checks import check_bounds, check_finite, check_positive
     from cds.validation.report import CheckStatus
 
@@ -94,24 +95,24 @@ def test_check_finite_huge_int_fails_instead_of_overflow():
     assert check_bounds([10**400], [(0, 1)]).status is CheckStatus.FAIL
 
 
-def test_cli_stats_nan_and_huge_are_clean_errors(capsys):
-    from types import SimpleNamespace
+def test_cli_stats_nan_and_huge_are_clean_errors(capsys: pytest.CaptureFixture[str]) -> None:
+    from argparse import Namespace
 
     from cds.cli._exit_codes import EXIT_ERROR
     from cds.cli._handlers import _cmd_stats
 
-    assert _cmd_stats(SimpleNamespace(values="nan,1")) == EXIT_ERROR
-    assert _cmd_stats(SimpleNamespace(values="1e308,-1e308")) == EXIT_ERROR
+    assert _cmd_stats(Namespace(values="nan,1")) == EXIT_ERROR
+    assert _cmd_stats(Namespace(values="1e308,-1e308")) == EXIT_ERROR
 
 
-def test_cli_hypothesis_output_failure_is_clean(tmp_path, capsys):
-    from types import SimpleNamespace
+def test_cli_hypothesis_output_failure_is_clean(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    from argparse import Namespace
 
     from cds.cli._exit_codes import EXIT_ERROR
     from cds.cli._handlers import _cmd_hypothesis
     from cds.core.models import Domain
 
-    args = SimpleNamespace(
+    args = Namespace(
         question="q?",
         domain=Domain.PHYSICS.value,
         num=1,
@@ -122,18 +123,18 @@ def test_cli_hypothesis_output_failure_is_clean(tmp_path, capsys):
     assert _cmd_hypothesis(args) == EXIT_ERROR
 
 
-def test_knowledge_graph_from_dict_validates_endpoints_and_duplicates():
+def test_knowledge_graph_from_dict_validates_endpoints_and_duplicates() -> None:
     from cds.knowledge.graph import KnowledgeGraph
 
     concept = {"name": "A", "description": "a", "tags": [], "metadata": {}}
-    bad_relation = {
+    bad_relation: dict[str, object] = {
         "name": "g",
         "concepts": [concept],
         "relations": [{"source": "ZZZ", "target": "A", "kind": "rel", "weight": 1.0}],
     }
     with pytest.raises(ValueError, match="unknown concept"):
         KnowledgeGraph.from_dict(bad_relation)
-    dup = {
+    dup: dict[str, object] = {
         "name": "g",
         "concepts": [concept, {**concept, "description": "b"}],
         "relations": [],
@@ -144,7 +145,7 @@ def test_knowledge_graph_from_dict_validates_endpoints_and_duplicates():
         KnowledgeGraph.from_dict(5)  # type: ignore[arg-type]
 
 
-def test_knowledge_graph_save_surrogate_name_preserves_existing_file(tmp_path):
+def test_knowledge_graph_save_surrogate_name_preserves_existing_file(tmp_path: Path) -> None:
     from cds.knowledge.graph import Concept, KnowledgeGraph
 
     dest = tmp_path / "graph.json"
@@ -156,11 +157,11 @@ def test_knowledge_graph_save_surrogate_name_preserves_existing_file(tmp_path):
     assert dest.read_text(encoding="utf-8") == '{"good": true}'
 
 
-def test_bpe_load_rejects_bad_vocab_and_eow(tmp_path):
+def test_bpe_load_rejects_bad_vocab_and_eow(tmp_path: Path) -> None:
     from cds.nlp.bpe import BPETokenizer
 
     with pytest.raises(ValueError):
-        BPETokenizer(vocab={"a": "x"})  # type: ignore[arg-type]
+        BPETokenizer(vocab={"a": "x"})  # type: ignore[dict-item]
     with pytest.raises(ValueError):
         BPETokenizer(vocab={"a": 0}, eow=123)  # type: ignore[arg-type]
     with pytest.raises(ValueError):
@@ -171,7 +172,7 @@ def test_bpe_load_rejects_bad_vocab_and_eow(tmp_path):
         BPETokenizer.load(bad)
 
 
-def test_roc_auc_rejects_multiclass_and_nan_scores():
+def test_roc_auc_rejects_multiclass_and_nan_scores() -> None:
     from cds.ml.metrics import roc_auc
 
     with pytest.raises(ValueError):
@@ -180,7 +181,7 @@ def test_roc_auc_rejects_multiclass_and_nan_scores():
         roc_auc([0, 1, 1], [float("nan"), 0.5, 0.6])
 
 
-def test_knn_tie_breaks_by_first_seen_label():
+def test_knn_tie_breaks_by_first_seen_label() -> None:
     from cds.ml.neighbors import KNeighborsClassifier
 
     clf = KNeighborsClassifier(k=4)
@@ -188,7 +189,7 @@ def test_knn_tie_breaks_by_first_seen_label():
     assert clf.predict([5.0]) == "A"
 
 
-def test_correlation_extreme_scales():
+def test_correlation_extreme_scales() -> None:
     from cds.stats.descriptive import correlation, spearman_correlation
 
     assert correlation([1e200, 2e200, 3e200], [1e200, 2e200, 3e200]) == pytest.approx(1.0)
@@ -197,7 +198,7 @@ def test_correlation_extreme_scales():
         spearman_correlation([float("nan"), 1, 2], [1, 2, 3])
 
 
-def test_gaussian_nb_extreme_query_is_finite():
+def test_gaussian_nb_extreme_query_is_finite() -> None:
     from cds.ml.naive_bayes import GaussianNaiveBayes
 
     clf = GaussianNaiveBayes()
@@ -207,16 +208,16 @@ def test_gaussian_nb_extreme_query_is_finite():
     assert sum(probs.values()) == pytest.approx(1.0)
 
 
-def test_negative_binomial_pmf_large_counts():
+def test_negative_binomial_pmf_large_counts() -> None:
     from cds.probability.extra_distributions import negative_binomial_pmf
 
     value = negative_binomial_pmf(2000, 2000, 0.5)
     assert value == pytest.approx(0.006307437077907591, rel=1e-9)
     with pytest.raises(TypeError):
-        negative_binomial_pmf(True, 2, 0.5)  # type: ignore[arg-type]
+        negative_binomial_pmf(True, 2, 0.5)
 
 
-def test_uniform_cdf_pdf_extreme_width():
+def test_uniform_cdf_pdf_extreme_width() -> None:
     from cds.probability.distributions import uniform_cdf, uniform_pdf
 
     assert uniform_cdf(0.0, -1e308, 1e308) == pytest.approx(0.5)
@@ -224,13 +225,13 @@ def test_uniform_cdf_pdf_extreme_width():
     assert uniform_cdf(1.0, 0.0, 1e-18) == pytest.approx(1.0)
 
 
-def test_exponential_cdf_tiny_rate():
+def test_exponential_cdf_tiny_rate() -> None:
     from cds.probability.distributions import exponential_cdf
 
     assert exponential_cdf(1.0, lam=1e-18) == pytest.approx(1e-18, rel=1e-6)
 
 
-def test_physics_formulas_extreme_scales():
+def test_physics_formulas_extreme_scales() -> None:
     from cds.scientific.formulas import (
         coulomb_force,
         de_broglie_wavelength,
@@ -244,7 +245,7 @@ def test_physics_formulas_extreme_scales():
     assert de_broglie_wavelength(1e-162, 1e-162) == pytest.approx(6.62607015e290, rel=1e-6)
 
 
-def test_group_by_mean_unknown_column_raises():
+def test_group_by_mean_unknown_column_raises() -> None:
     from cds.data_analysis.dataset import DataSet
 
     table = DataSet([{"g": "a", "y": 1.0}, {"g": "a", "y": 3.0}])
@@ -252,23 +253,23 @@ def test_group_by_mean_unknown_column_raises():
         table.group_by("g").mean("yok")
 
 
-def test_data_profile_rejects_bool_and_nan_counts():
+def test_data_profile_rejects_bool_and_nan_counts() -> None:
     from cds.validation.adequacy import DataProfile
 
     with pytest.raises((TypeError, ValueError)):
-        DataProfile(observations=True)  # type: ignore[arg-type]
+        DataProfile(observations=True)
     with pytest.raises((TypeError, ValueError)):
         DataProfile(observations=float("nan"))  # type: ignore[arg-type]
 
 
-def test_tree_rejects_nan_features():
+def test_tree_rejects_nan_features() -> None:
     from cds.ml.tree import DecisionTreeClassifier
 
     with pytest.raises(ValueError):
         DecisionTreeClassifier().fit([[float("nan")], [1.0]], [0, 1])
 
 
-def test_kpss_lags_validation():
+def test_kpss_lags_validation() -> None:
     from cds.stats.time_series import kpss_statistic
 
     with pytest.raises(ValueError):
@@ -277,7 +278,7 @@ def test_kpss_lags_validation():
         kpss_statistic([1.0, 2.0, 3.0, 4.0], lags=-1)
 
 
-def test_mutual_information_tiny_joint():
+def test_mutual_information_tiny_joint() -> None:
     from cds.infotheory.measures import mutual_information
 
     value = mutual_information([[1e-200, 0.0], [0.0, 1.0]])
@@ -286,7 +287,7 @@ def test_mutual_information_tiny_joint():
 
 
 # --- Coverage for final-hunt branches -------------------------------------
-def test_coverage_atomic_save_failure_preserves_directory(tmp_path):
+def test_coverage_atomic_save_failure_preserves_directory(tmp_path: Path) -> None:
     from cds.knowledge.graph import Concept, KnowledgeGraph
     from cds.knowledge.notes import Notebook
 
@@ -303,16 +304,16 @@ def test_coverage_atomic_save_failure_preserves_directory(tmp_path):
     assert [p.name for p in tmp_path.iterdir()] == ["adir"]
 
 
-def test_coverage_graph_deep_load_and_relation_weight():
+def test_coverage_graph_deep_load_and_relation_weight() -> None:
     from cds.knowledge.graph import Relation
 
     with pytest.raises(ValueError, match="finite"):
-        Relation(source="A", target="B", kind="k", weight=10**400)  # type: ignore[arg-type]
+        Relation(source="A", target="B", kind="k", weight=10**400)
     with pytest.raises(ValueError, match="Invalid relation weight"):
         Relation.from_dict({"source": "A", "target": "B", "kind": "k", "weight": 10**400})
 
 
-def test_coverage_deep_loads(tmp_path):
+def test_coverage_deep_loads(tmp_path: Path) -> None:
     from cds.knowledge.graph import KnowledgeGraph
     from cds.knowledge.notes import Notebook
     from cds.nlp.bpe import BPETokenizer
@@ -329,40 +330,40 @@ def test_coverage_deep_loads(tmp_path):
         Notebook.from_dict(5)  # type: ignore[arg-type]
 
 
-def test_coverage_bpe_merge_and_vocab_validation():
+def test_coverage_bpe_merge_and_vocab_validation() -> None:
     from cds.nlp.bpe import BPEMerge, BPETokenizer
 
     with pytest.raises(ValueError, match="expected object"):
         BPEMerge.from_dict(5)  # type: ignore[arg-type]
     with pytest.raises(ValueError, match="vocab keys"):
-        BPETokenizer(vocab={1: 0})  # type: ignore[arg-type]
+        BPETokenizer(vocab={1: 0})  # type: ignore[dict-item]
 
 
-def test_coverage_evaluator_and_infotheory_huge():
+def test_coverage_evaluator_and_infotheory_huge() -> None:
     from cds.hypothesis.evaluator import HypothesisEvaluator
     from cds.infotheory.measures import entropy
 
     with pytest.raises(ValueError, match="alpha"):
-        HypothesisEvaluator(alpha=10**400)  # type: ignore[arg-type]
+        HypothesisEvaluator(alpha=10**400)
     with pytest.raises(ValueError):
-        entropy([10**400])  # type: ignore[arg-type]
+        entropy([10**400])
 
 
-def test_coverage_modeling_base_huge_constant():
+def test_coverage_modeling_base_huge_constant() -> None:
     from cds.modeling._base import _coerce
 
     with pytest.raises(ValueError, match="finite"):
         _coerce(10**400)
 
 
-def test_coverage_svd_extreme_scale():
+def test_coverage_svd_extreme_scale() -> None:
     from cds.math_utils.svd import svd
 
     result = svd([[1e308]])
     assert result.singular_values == [1e308]
 
 
-def test_coverage_manifest_deep_and_canonicalize():
+def test_coverage_manifest_deep_and_canonicalize() -> None:
     from cds.provenance.manifest import RunManifest, canonical_sha256
 
     with pytest.raises(ValueError, match="too deeply"):
@@ -377,7 +378,7 @@ def test_coverage_manifest_deep_and_canonicalize():
         canonical_sha256(deep)
 
 
-def test_coverage_streaming_csv_validation(tmp_path):
+def test_coverage_streaming_csv_validation(tmp_path: Path) -> None:
     from cds.data_io.streaming import iter_csv_batches
 
     dup = tmp_path / "dup.csv"
@@ -394,7 +395,7 @@ def test_coverage_streaming_csv_validation(tmp_path):
         list(iter_csv_batches(short))
 
 
-def test_coverage_loader_describe_ragged():
+def test_coverage_loader_describe_ragged() -> None:
     from cds.data_analysis.loader import DataTable
 
     table = DataTable(headers=["a", "b"], rows=[["1"]])
@@ -402,7 +403,7 @@ def test_coverage_loader_describe_ragged():
         table.describe()
 
 
-def test_coverage_viz_and_cli_plot_nan(capsys):
+def test_coverage_viz_and_cli_plot_nan(capsys: pytest.CaptureFixture[str]) -> None:
     from cds.cli import main
     from cds.data_analysis.viz import plot_line
 
@@ -411,13 +412,13 @@ def test_coverage_viz_and_cli_plot_nan(capsys):
     assert main(["plot", "nan,1"]) == 1
 
 
-def test_coverage_sample_nonfinite_rejected(capsys):
+def test_coverage_sample_nonfinite_rejected(capsys: pytest.CaptureFixture[str]) -> None:
     from cds.cli import main
 
     assert main(["sample", "exponential", "--lam", "5e-324", "-n", "2", "--seed", "1"]) == 1
 
 
-def test_coverage_gaussian_pdf_tiny_sigma():
+def test_coverage_gaussian_pdf_tiny_sigma() -> None:
     from cds.probability.distributions import gaussian_pdf
 
     assert gaussian_pdf(1.0, 0.0, 1e-320) == 0.0
@@ -425,27 +426,27 @@ def test_coverage_gaussian_pdf_tiny_sigma():
         gaussian_pdf(1.0, 0.0, float("nan"))
 
 
-def test_coverage_quadrature_validation():
+def test_coverage_quadrature_validation() -> None:
     from cds.numerical_integration.quadrature import romberg
 
     with pytest.raises(ValueError):
         romberg(lambda x: x, -1e308, 1e308)
 
 
-def test_coverage_regression_constant_y():
+def test_coverage_regression_constant_y() -> None:
     from cds.stats.regression import linear_regression
 
     result = linear_regression([1.0, 2.0, 3.0], [5.0, 5.0, 5.0])
     assert result.slope == 0.0
 
 
-def test_coverage_autocorrelation_constant():
+def test_coverage_autocorrelation_constant() -> None:
     from cds.stats.time_series import autocorrelation
 
     assert autocorrelation([3.0, 3.0, 3.0], lag=1) == 0.0
 
 
-def test_coverage_adequacy_type_validation():
+def test_coverage_adequacy_type_validation() -> None:
     from cds.validation.adequacy import DataRequirement
 
     with pytest.raises(ValueError, match="min_observations_per_parameter"):
@@ -454,7 +455,7 @@ def test_coverage_adequacy_type_validation():
         DataRequirement(max_missing_fraction="x")  # type: ignore[arg-type]
 
 
-def test_coverage_validation_check_name_message():
+def test_coverage_validation_check_name_message() -> None:
     from cds.validation.report import CheckStatus
 
     with pytest.raises(ValueError, match="name"):
@@ -463,7 +464,7 @@ def test_coverage_validation_check_name_message():
         ValidationCheck(name="x", status=CheckStatus.PASS, message=5)  # type: ignore[arg-type]
 
 
-def test_coverage_eta_and_bonferroni_type_validation():
+def test_coverage_eta_and_bonferroni_type_validation() -> None:
     from cds.stats.hypothesis_tests import bonferroni_corrected_alpha, eta_squared_from_f
 
     with pytest.raises(ValueError, match="F statistic"):
@@ -473,14 +474,14 @@ def test_coverage_eta_and_bonferroni_type_validation():
         bonferroni_corrected_alpha("0.05", 2)  # type: ignore[arg-type]
 
 
-def test_coverage_power_huge_n():
+def test_coverage_power_huge_n() -> None:
     from cds.stats.power import power_t_test
 
     with pytest.raises(ValueError):
-        power_t_test(0.5, 10**400)  # type: ignore[arg-type]
+        power_t_test(0.5, 10**400)
 
 
-def test_coverage_per_label_prf_branches():
+def test_coverage_per_label_prf_branches() -> None:
     from cds.ml.metrics import _per_label_prf
 
     result = _per_label_prf(["x", "a"], ["x", "b"], ["a", "b", "c"])
@@ -492,7 +493,7 @@ def test_coverage_per_label_prf_branches():
     _per_label_prf(["a"], ["x"], ["a"])
 
 
-def test_coverage_bpe_atomic_save_failure(tmp_path):
+def test_coverage_bpe_atomic_save_failure(tmp_path: Path) -> None:
     from cds.nlp.bpe import BPETokenizer
 
     target_dir = tmp_path / "adir"
@@ -502,8 +503,8 @@ def test_coverage_bpe_atomic_save_failure(tmp_path):
     assert [p.name for p in tmp_path.iterdir()] == ["adir"]
 
 
-def test_coverage_hypothesis_tests_huge_int():
+def test_coverage_hypothesis_tests_huge_int() -> None:
     from cds.stats.hypothesis_tests import one_sample_ttest
 
     with pytest.raises(ValueError, match="finite"):
-        one_sample_ttest([10**400, 1.0])  # type: ignore[list-item]
+        one_sample_ttest([10**400, 1.0])
